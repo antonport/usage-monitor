@@ -371,10 +371,11 @@
       async function runUpdateButton() {
         if (updateBusy) return
         updateBusy = true
-        updateNotice = null
         render()
         try {
-          if (updateStatus && updateStatus.updateAvailable && updateStatus.pluginKey && updateStatus.canUpdate) {
+          if (updateStatus && updateStatus.updateAvailable && updateStatus.pluginKey) {
+            updateNotice = { tone: 'neutral', text: 'Updating Usage Monitor plugin…', approveCommand: null }
+            render()
             const res = await orca.plugin.request(
               'usageMonitor.applyUpdate',
               { pluginKey: updateStatus.pluginKey },
@@ -382,19 +383,33 @@
             )
             updateNotice = {
               tone: res.ok ? 'ok' : 'warn',
-              text: res.approveCommand ? `${res.detail} Run: ${res.approveCommand}` : res.detail
+              text: res.approveCommand
+                ? 'New code needs approval. Run this in your Mac terminal:'
+                : res.detail,
+              approveCommand: res.approveCommand || null
             }
+            if (res.ok) await checkUpdate()
           } else {
+            updateNotice = { tone: 'neutral', text: 'Checking for updates…', approveCommand: null }
+            render()
             updateStatus = await orca.plugin.request('usageMonitor.checkUpdate', undefined, { timeoutMs: 25000 })
             updateNotice = {
               tone: 'neutral',
               text: updateStatus.updateAvailable
                 ? `Update available (${String(updateStatus.latestCommit).slice(0, 7)}). Click ⬆ Update to install.`
-                : updateStatus.detail || 'Usage Monitor plugin is up to date.'
+                : updateStatus.detail || 'Usage Monitor plugin is up to date.',
+              approveCommand: null
             }
           }
         } catch (err) {
-          updateNotice = { tone: 'danger', text: err && err.message ? err.message : String(err) }
+          const msg = err && err.message ? err.message : String(err)
+          updateNotice = {
+            tone: /closed|disconnect|restart/i.test(msg) ? 'neutral' : 'danger',
+            text: /closed|disconnect|restart/i.test(msg)
+              ? 'Update applied — reopening panel…'
+              : msg,
+            approveCommand: null
+          }
         } finally {
           updateBusy = false
           render()
@@ -672,7 +687,27 @@
             </div>
           </div>
 
-          ${updateNotice ? `<div class="callout ${updateNotice.tone === 'danger' || updateNotice.tone === 'warn' ? updateNotice.tone : ''}">${esc(updateNotice.text)}</div>` : ''}
+          ${
+            updateNotice
+              ? `
+                <div class="callout ${updateNotice.tone === 'danger' || updateNotice.tone === 'warn' ? updateNotice.tone : ''}">
+                  <div>${esc(updateNotice.text)}</div>
+                  ${
+                    updateNotice.approveCommand
+                      ? `
+                        <div class="row nowrap" style="margin-top:6px; gap:6px;">
+                          <code class="mono grow" style="user-select:text; word-break:break-all;">${esc(updateNotice.approveCommand)}</code>
+                          <button class="xs primary" data-copy-text="${esc(updateNotice.approveCommand)}" data-copy-key="approve-cmd">
+                            ${copiedKey === 'approve-cmd' ? '✓ Copied' : 'Copy'}
+                          </button>
+                        </div>
+                      `
+                      : ''
+                  }
+                </div>
+              `
+              : ''
+          }
           ${notice ? `<div class="callout">${esc(notice)}</div>` : ''}
           ${actionError ? `<div class="callout danger"><strong>Error:</strong> ${esc(actionError)}</div>` : ''}
           ${state.remoteError ? `<div class="callout danger"><strong>Remote unreachable:</strong> ${esc(state.remoteError)}</div>` : ''}

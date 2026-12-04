@@ -72,7 +72,10 @@ export function findOwnPluginInstall(listJson: unknown): PluginInstall | null {
     return key.endsWith(PLUGIN_ID_SUFFIX) && !key.startsWith('local.')
   })
   if (!entry) return null
-  const ref = findField(entry, 'ref', (v) => v.trim().length > 0)
+  const ref =
+    findField(entry, 'ref', (v) => v.trim().length > 0) ??
+    findField(entry, 'branch', (v) => v.trim().length > 0) ??
+    findField(entry, 'gitRef', (v) => v.trim().length > 0)
   return {
     pluginKey: String(entry.pluginKey ?? entry.key),
     installedCommit: findField(entry, 'resolvedCommit', (v) => COMMIT_RE.test(v)),
@@ -133,17 +136,14 @@ export async function checkForPluginUpdate(): Promise<PluginUpdateStatus> {
     }
   }
   const latest = await latestCommit(install.repoUrl, install.ref)
-  const pinned = install.installedCommit !== null && install.ref === null
   return {
     pluginKey: install.pluginKey,
     installedCommit: install.installedCommit,
     latestCommit: latest,
     updateAvailable:
       install.installedCommit && latest ? install.installedCommit !== latest : null,
-    canUpdate: !pinned,
-    detail: pinned
-      ? 'Pinned to a commit. Reinstall once with `orca plugin install antonport/usage-monitor@main`.'
-      : null
+    canUpdate: true,
+    detail: null
   }
 }
 
