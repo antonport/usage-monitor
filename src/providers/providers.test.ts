@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { parseClaudeUsagePayload } from './claude'
+import { parseCodexRateLimits } from './codex'
+import { parseAgyUsageJson } from './gemini'
+
+describe('usage providers parsers', () => {
+  it('parses Claude OAuth usage payload with 5h, weekly, scoped limits, and extra spend', () => {
+    const now = Date.parse('2026-12-04T17:00:00Z')
+    const parsed = parseClaudeUsagePayload(
+      {
+        five_hour: { utilization: 29.0, resets_at: '2026-12-04T18:00:00Z' },
+        seven_day: { utilization: 91.0, resets_at: '2026-12-08T08:00:00Z' },
+        limits: [
+          {
+            kind: 'weekly_scoped',
+            percent: 42,
+            resets_at: '2026-12-08T08:00:00Z',
+            scope: { model: { display_name: 'Opus' } }
+          },
+          {
+            kind: 'weekly_scoped',
+            percent: 0,
+            resets_at: '2026-12-08T08:00:00Z',
+            scope: { model: { display_name: 'Fable' } }
+          }
+        ],
+        extra_usage: { is_enabled: true, used_credits: 12.5, monthly_limit: 50, currency: 'EUR' }
+      },
+      now
+    )
+    assert.equal(parsed.buckets.length, 3)
+    assert.equal(parsed.buckets[0].usedPercent, 29)
+    assert.equal(parsed.buckets[0].resetLabel, 'in 1h')
+    assert.equal(parsed.buckets[1].usedPercent, 91)
+    assert.equal(parsed.buckets[2].label, 'Weekly (Opus)')
+    assert.equal(parsed.extraInfo, 'Extra usage: 12.50 / 50.00 EUR')
+  })
+
+  it('parses Codex app-server rateLimits with primary window, credits, and reset credits', () => {
+    const now = 1_796_400_000_000
+    const parsed = parseCodexRateLimits(
+      {
+        rateLimits: {
+          planType: 'pro',
+          primary: { usedPercent: 94, windowDurationMins: 10080, resetsAt: 1_796_887_704 },
+          secondary: null,
+          credits: { hasCredits: true, balance: '2491.5037' }
+        },
+        rateLimitResetCredits: { availableCount: 1 }
+      },
+      now
+    )
+    assert.equal(parsed.planType, 'pro')
+    assert.equal(parsed.buckets.length, 1)
+    assert.equal(parsed.buckets[0].label, '7-Day Weekly')
+    assert.equal(parsed.buckets[0].usedPercent, 94)
+    assert.equal(parsed.buckets[0].remainingPercent, 6)
+    assert.equal(parsed.extraInfo, 'Credits: 2492 · 1 full reset credit')
+  })
+
+  it('parses agy usage --json groups for Gemini and Claude/GPT models', () => {
+    const now = Date.parse('2026-12-04T16:53:00Z')
+    const buckets = parseAgyUsageJson(
+      {
+        status: 'SUCCESS',
+        command: {
+          name: 'usage',
+          data: {
+            groups: [
+              {
+                name: 'Gemini Models',
+                buckets: [
+                  {
+                    id: 'gemini-weekly',
+                    window: 'weekly',
+                    remaining_fraction: 0.661,
+                    reset_time: '2026-12-10T11:58:51Z'
+                  },
+                  {
+                    id: 'gemini-5h',
+                    window: '5h',
+                    remaining_fraction: 0.588,
+                    reset_time: '2026-12-04T17:49:24Z'
+                  }
+                ]
+              },
+              {
+                name: 'Claude and GPT models',
+                buckets: [
+                  {
+                    id: '3p-weekly',
+                    window: 'weekly',
+                    remaining_fraction: 0.482,
+                    reset_time: '2026-12-10T13:19:02Z'
+                  },
+                  {
+                    id: '3p-5h',
+                    window: '5h',
+                    remaining_fraction: 1,
+                    reset_time: '1970-01-01T00:00:00Z'
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      now
+    )
+    assert.equal(buckets.length, 4)
+    assert.equal(buckets[0].label, 'Gemini Weekly')
+    assert.equal(buckets[0].usedPercent, 34)
+    assert.equal(buckets[0].remainingPercent, 66)
+    assert.equal(buckets[1].label, 'Gemini 5h')
+    assert.equal(buckets[1].usedPercent, 41)
+    assert.equal(buckets[2].label, 'Claude/GPT Weekly')
+    assert.equal(buckets[2].usedPercent, 52)
+    assert.equal(buckets[3].usedPercent, 0)
+    assert.equal(buckets[3].resetLabel, 'unused')
+  })
+})

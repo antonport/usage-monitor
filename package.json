@@ -1,0 +1,18 @@
+{
+  "name": "usage-monitor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "build": "tsc -p deploy/tsconfig.cli.json",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc -p deploy/tsconfig.test.json && node --test deploy/test-dist/*.test.js deploy/test-dist/providers/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "5.9.3"
+  }
+}

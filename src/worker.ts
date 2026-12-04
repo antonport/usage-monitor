@@ -1,0 +1,332 @@
+import type { OrcaWorkerApi } from 'orca/worker'
+import {
+  addAccountSlot,
+  clearProfileCredentials,
+  loadAccountSlots,
+  profileDirForAccount,
+  removeAccountSlot,
+  resolveUsagePaths,
+  seedProfileFromHost,
+  updateAccountSlot
+} from './config-store'
+import {
+  cancelLoginSession,
+  startLoginSession,
+  submitLoginCode
+} from './login-manager'
+import './protocol'
+import { callOrcaEnvApi, closeAllBridgeTerminals } from './remote-bridge'
+import { applyPluginUpdate, checkForPluginUpdate } from './self-update'
+import { buildUsageSnapshot, invalidateAccountCache } from './snapshot'
+import type { UsageMonitorSnapshot } from './types'
+
+const SECRET_REMOTE_TOKEN_KEY = 'usageMonitor.remoteToken'
+const STATUS_BAR_ID = 'usage-monitor-status'
+
+let activeTimer: ReturnType<typeof setInterval> | null = null
+
+async function getRemoteConfig(orca: OrcaWorkerApi): Promise<{ url: string; token: string } | null> {
+  const rawUrl = await orca.settings.get('remoteUrl')
+  const url = typeof rawUrl === 'string' ? rawUrl.trim().replace(/\/+$/, '') : ''
+  if (!url) return null
+  const token = (await orca.secrets.get(SECRET_REMOTE_TOKEN_KEY))?.trim() ?? ''
+  return { url, token }
+}
+
+async function getPollIntervalMs(orca: OrcaWorkerApi): Promise<number> {
+  const raw = await orca.settings.get('pollIntervalSec')
+  const sec = typeof raw === 'number' && Number.isFinite(raw) ? raw : 120
+  return Math.max(30, Math.min(3600, Math.round(sec))) * 1000
+}
+
+async function callRemoteApi<T>(
+  remote: { url: string; token: string },
+  method: 'GET' | 'POST',
+  path: string,
+  body?: Record<string, unknown>
+): Promise<T> {
+  if (remote.url.startsWith('orca://')) {
+    const envName = remote.url.slice('orca://'.length).replace(/\/+$/, '')
+    return callOrcaEnvApi<T>(envName, method, path, body)
+  }
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (remote.token) headers.Authorization = `Bearer ${remote.token}`
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const res = await fetch(`${remote.url}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(45_000)
+  })
+  const text = await res.text()
+  if (!res.ok) {
+    let detail = text
+    try {
+      const parsed = JSON.parse(text) as { error?: string }
+      if (parsed.error) detail = parsed.error
+    } catch {
+      // keep raw
+    }
+    throw new Error(`Remote server HTTP ${res.status}: ${detail}`)
+  }
+  return JSON.parse(text) as T
+}
+
+function attachRemoteMeta(
+  snap: UsageMonitorSnapshot,
+  remoteUrl: string
+): UsageMonitorSnapshot {
+  return {
+    ...snap,
+    mode: 'remote',
+    remoteUrl,
+    remoteConnected: true,
+    remoteError: null
+  }
+}
+
+async function fetchSnapshot(
+  orca: OrcaWorkerApi,
+  options?: { forceRefresh?: boolean; refreshAccountId?: string }
+): Promise<UsageMonitorSnapshot> {
+  const remote = await getRemoteConfig(orca)
+  if (remote) {
+    try {
+      const snap = options?.refreshAccountId
+        ? await callRemoteApi<UsageMonitorSnapshot>(remote, 'POST', '/account/refresh', {
+            accountId: options.refreshAccountId
+          })
+        : await callRemoteApi<UsageMonitorSnapshot>(
+            remote,
+            'GET',
+            options?.forceRefresh ? '/state?refresh=1' : '/state'
+          )
+      return attachRemoteMeta(snap, remote.url)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      return {
+        collectedAt: Date.now(),
+        statusText: 'Usage: Offline',
+        statusTone: 'danger',
+        accounts: [],
+        cliStatus: { claude: false, codex: false, agy: false },
+        mode: 'remote',
+        remoteUrl: remote.url,
+        remoteConnected: false,
+        remoteError: message
+      }
+    }
+  }
+
+  const paths = resolveUsagePaths()
+  const snap = await buildUsageSnapshot(paths, options)
+  return {
+    ...snap,
+    mode: 'local',
+    remoteUrl: '',
+    remoteConnected: true,
+    remoteError: null
+  }
+}
+
+async function syncStatusBar(orca: OrcaWorkerApi, snap: UsageMonitorSnapshot): Promise<void> {
+  if (!orca.host.has('statusBar.update')) return
+  try {
+    const lines = [snap.statusText]
+    for (const acc of snap.accounts) {
+      if (acc.status === 'ok' && acc.buckets.length > 0) {
+        const summary = acc.buckets
+          .map((b) => `${b.label}: ${b.usedPercent}% used${b.resetLabel ? ` (${b.resetLabel})` : ''}`)
+          .join(', ')
+        lines.push(`${acc.label}${acc.email ? ` (${acc.email})` : ''} — ${summary}`)
+      } else {
+        lines.push(`${acc.label} — ${acc.status}`)
+      }
+    }
+    await orca.host.call('statusBar.update', {
+      id: STATUS_BAR_ID,
+      text: snap.statusText,
+      tone: snap.statusTone,
+      tooltip: lines.join('\n')
+    })
+  } catch {
+    // ignore
+  }
+}
+
+export default function activate(orca: OrcaWorkerApi): void {
+  let refreshInFlight = false
+  let lastScheduleKey = ''
+
+  const publish = async (options?: {
+    forceRefresh?: boolean
+    refreshAccountId?: string
+  }): Promise<UsageMonitorSnapshot> => {
+    const snap = await fetchSnapshot(orca, options)
+    await syncStatusBar(orca, snap)
+    orca.panels.post('usageMonitor.updated', snap)
+    return snap
+  }
+
+  const rescheduleTimer = async (): Promise<void> => {
+    const remote = await getRemoteConfig(orca)
+    const intervalMs = await getPollIntervalMs(orca)
+    const key = `${remote?.url ?? 'local'}:${intervalMs}`
+    if (key === lastScheduleKey) return
+    lastScheduleKey = key
+
+    if (activeTimer) {
+      clearInterval(activeTimer)
+      activeTimer = null
+    }
+    activeTimer = setInterval(() => {
+      if (refreshInFlight) return
+      refreshInFlight = true
+      void publish({ forceRefresh: false }).finally(() => {
+        refreshInFlight = false
+      })
+    }, intervalMs)
+  }
+
+  const forwardOrLocal = async (
+    remotePath: string,
+    remoteBody: Record<string, unknown>,
+    localFn: () => Promise<UsageMonitorSnapshot>
+  ): Promise<UsageMonitorSnapshot> => {
+    const remote = await getRemoteConfig(orca)
+    if (remote) {
+      const snap = attachRemoteMeta(
+        await callRemoteApi<UsageMonitorSnapshot>(remote, 'POST', remotePath, remoteBody),
+        remote.url
+      )
+      await syncStatusBar(orca, snap)
+      orca.panels.post('usageMonitor.updated', snap)
+      return snap
+    }
+    return localFn()
+  }
+
+  orca.panels.handle('usageMonitor.state', async (input) =>
+    publish({ forceRefresh: Boolean(input?.refresh) })
+  )
+
+  orca.panels.handle('usageMonitor.refreshAccount', async ({ accountId }) =>
+    publish({ refreshAccountId: accountId })
+  )
+
+  orca.panels.handle('usageMonitor.startLogin', async ({ accountId }) =>
+    forwardOrLocal('/login/start', { accountId }, async () => {
+      const paths = resolveUsagePaths()
+      const slot = loadAccountSlots(paths).find((a) => a.id === accountId)
+      if (!slot) throw new Error(`Unknown account ${accountId}`)
+      const profileDir = profileDirForAccount(paths, slot.id)
+      await startLoginSession({
+        slot,
+        profileDir,
+        onComplete: () => {
+          invalidateAccountCache(slot.id)
+          void publish({ refreshAccountId: slot.id })
+        }
+      })
+      return publish()
+    })
+  )
+
+  orca.panels.handle('usageMonitor.submitLoginCode', async ({ accountId, code }) =>
+    forwardOrLocal('/login/code', { accountId, code }, async () => {
+      submitLoginCode(accountId, code)
+      await new Promise((r) => setTimeout(r, 2_500))
+      invalidateAccountCache(accountId)
+      return publish({ refreshAccountId: accountId })
+    })
+  )
+
+  orca.panels.handle('usageMonitor.cancelLogin', async ({ accountId }) =>
+    forwardOrLocal('/login/cancel', { accountId }, async () => {
+      cancelLoginSession(accountId)
+      return publish()
+    })
+  )
+
+  orca.panels.handle('usageMonitor.seedFromHost', async ({ accountId, sourceHint }) =>
+    forwardOrLocal('/account/seed', { accountId, sourceHint }, async () => {
+      const paths = resolveUsagePaths()
+      const slot = loadAccountSlots(paths).find((a) => a.id === accountId)
+      if (!slot) throw new Error(`Unknown account ${accountId}`)
+      const res = seedProfileFromHost(paths, slot, sourceHint)
+      if (!res.seeded) throw new Error(res.detail)
+      invalidateAccountCache(slot.id)
+      return publish({ refreshAccountId: slot.id })
+    })
+  )
+
+  orca.panels.handle('usageMonitor.signOut', async ({ accountId }) =>
+    forwardOrLocal('/account/signout', { accountId }, async () => {
+      const paths = resolveUsagePaths()
+      cancelLoginSession(accountId)
+      clearProfileCredentials(paths, accountId)
+      invalidateAccountCache(accountId)
+      return publish({ refreshAccountId: accountId })
+    })
+  )
+
+  orca.panels.handle('usageMonitor.addAccount', async ({ provider, label, emailHint }) =>
+    forwardOrLocal('/account/add', { provider, label, emailHint }, async () => {
+      const paths = resolveUsagePaths()
+      addAccountSlot(paths, { provider, label, emailHint })
+      return publish()
+    })
+  )
+
+  orca.panels.handle('usageMonitor.updateAccount', async ({ accountId, label, emailHint }) =>
+    forwardOrLocal('/account/update', { accountId, label, emailHint }, async () => {
+      const paths = resolveUsagePaths()
+      updateAccountSlot(paths, accountId, { label, emailHint })
+      return publish()
+    })
+  )
+
+  orca.panels.handle('usageMonitor.removeAccount', async ({ accountId }) =>
+    forwardOrLocal('/account/remove', { accountId }, async () => {
+      const paths = resolveUsagePaths()
+      cancelLoginSession(accountId)
+      removeAccountSlot(paths, accountId)
+      invalidateAccountCache(accountId)
+      return publish()
+    })
+  )
+
+  orca.panels.handle('usageMonitor.setRemote', async ({ url, token }) => {
+    await orca.settings.set('remoteUrl', url.trim())
+    if (typeof token === 'string') {
+      if (token.trim().length === 0) await orca.secrets.delete(SECRET_REMOTE_TOKEN_KEY)
+      else await orca.secrets.set(SECRET_REMOTE_TOKEN_KEY, token.trim())
+    }
+    await rescheduleTimer()
+    return publish({ forceRefresh: true })
+  })
+
+  orca.panels.handle('usageMonitor.checkUpdate', async () => checkForPluginUpdate())
+  orca.panels.handle('usageMonitor.applyUpdate', async ({ pluginKey }) =>
+    applyPluginUpdate(pluginKey)
+  )
+
+  orca.commands.register('usageMonitor.refresh', async () => {
+    const snap = await publish({ forceRefresh: true })
+    return snap.statusText
+  })
+
+  orca.settings.onDidChange(() => {
+    void rescheduleTimer().then(() => publish())
+  })
+
+  void rescheduleTimer().then(() => publish({ forceRefresh: true }))
+}
+
+export function deactivate(): void {
+  if (activeTimer) {
+    clearInterval(activeTimer)
+    activeTimer = null
+  }
+  void closeAllBridgeTerminals()
+}

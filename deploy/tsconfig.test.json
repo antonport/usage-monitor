@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "outDir": "./test-dist",
+    "rootDir": "../src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "files": [
+    "../src/types.ts",
+    "../src/config-store.ts",
+    "../src/providers/claude.ts",
+    "../src/providers/codex.ts",
+    "../src/providers/gemini.ts",
+    "../src/providers/providers.test.ts",
+    "../src/login-manager.ts",
+    "../src/login-manager.test.ts",
+    "../src/self-update.ts",
+    "../src/self-update.test.ts"
+  ]
+}

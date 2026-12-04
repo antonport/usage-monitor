@@ -1,0 +1,19 @@
+[Unit]
+Description=Usage Monitor Control API — multi-account Anthropic, Codex, and Antigravity (agy) usage for Orca plugin panel
+After=network-online.target
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=3
+WorkingDirectory=%h/usage-monitor
+Environment="PATH=%h/.config/orca/cli/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="ORCA_CLI_COMMAND=%h/.config/orca/cli/bin/orca"
+Environment="USAGE_MONITOR_HOST=127.0.0.1"
+Environment="USAGE_MONITOR_PORT=17701"
+ExecStart=/usr/bin/env node %h/usage-monitor/deploy/dist/server.js
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

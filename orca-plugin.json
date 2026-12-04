@@ -1,0 +1,65 @@
+{
+  "manifestVersion": 2,
+  "id": "usage-monitor",
+  "name": "Usage Monitor",
+  "version": "0.1.0",
+  "description": "Independent multi-account AI quota & usage dashboard for Anthropic (Claude), OpenAI Codex, and Google Gemini / Antigravity (via agy usage), with isolated per-account logins and remote Orca server support.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "usage-monitor",
+        "title": "Usage",
+        "icon": "bar-chart-3",
+        "entry": "panel/index.html"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "usage-monitor-status",
+        "text": "Usage: —",
+        "icon": "bar-chart-3",
+        "tone": "neutral",
+        "tooltip": "Usage Monitor — click to refresh Anthropic, Codex, and Gemini quotas",
+        "command": "usageMonitor.refresh"
+      }
+    ],
+    "commands": [
+      {
+        "id": "usageMonitor.refresh",
+        "title": "Usage Monitor: Refresh All Account Quotas"
+      }
+    ],
+    "settings": [
+      {
+        "key": "remoteUrl",
+        "title": "Remote Usage Monitor server URL (optional)",
+        "description": "Connect this panel to a headless Usage Monitor server (e.g. orca://orca.torq.run). Leave blank to run locally.",
+        "type": "string",
+        "default": "",
+        "placeholder": "orca://orca.torq.run"
+      },
+      {
+        "key": "pollIntervalSec",
+        "title": "Auto-refresh interval (seconds)",
+        "description": "How often Usage Monitor refreshes quotas across all signed-in accounts.",
+        "type": "integer",
+        "default": 120,
+        "minimum": 30,
+        "maximum": 3600
+      }
+    ]
+  },
+  "capabilities": [
+    { "kind": "storage:own" },
+    { "kind": "settings:own" },
+    { "kind": "secrets:own" },
+    { "kind": "workspace:read" },
+    { "kind": "notifications:show" }
+  ]
+}

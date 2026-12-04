@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "outDir": "./dist",
+    "rootDir": "../src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "files": [
+    "../src/types.ts",
+    "../src/config-store.ts",
+    "../src/providers/claude.ts",
+    "../src/providers/codex.ts",
+    "../src/providers/gemini.ts",
+    "../src/login-manager.ts",
+    "../src/snapshot.ts",
+    "../src/deploy-finalize.ts",
+    "../src/server.ts"
+  ]
+}

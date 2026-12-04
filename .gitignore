@@ -1,0 +1,6 @@
+node_modules/
+.orca/
+deploy/dist/
+deploy/test-dist/
+*.tsbuildinfo
+.DS_Store
