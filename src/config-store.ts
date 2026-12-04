@@ -72,8 +72,11 @@ function writeJsonAtomic(path: string, value: unknown): void {
 }
 
 export function loadAccountSlots(paths: UsagePaths): AccountSlotConfig[] {
+  if (!existsSync(paths.configPath)) {
+    return DEFAULT_ACCOUNTS.map((a) => ({ ...a }))
+  }
   const raw = readJsonSafe<{ accounts?: unknown }>(paths.configPath, {})
-  if (!Array.isArray(raw.accounts) || raw.accounts.length === 0) {
+  if (!Array.isArray(raw.accounts)) {
     return DEFAULT_ACCOUNTS.map((a) => ({ ...a }))
   }
   const slots: AccountSlotConfig[] = []
@@ -94,7 +97,7 @@ export function loadAccountSlots(paths: UsagePaths): AccountSlotConfig[] {
       emailHint: typeof rec.emailHint === 'string' && rec.emailHint.trim() ? rec.emailHint.trim() : undefined
     })
   }
-  return slots.length > 0 ? slots : DEFAULT_ACCOUNTS.map((a) => ({ ...a }))
+  return slots
 }
 
 export function saveAccountSlots(paths: UsagePaths, accounts: AccountSlotConfig[]): void {
@@ -148,6 +151,24 @@ export function removeAccountSlot(paths: UsagePaths, accountId: string): Account
   const dir = join(paths.profilesDir, accountId.replace(/[^a-zA-Z0-9._-]/g, '_'))
   rmSync(dir, { recursive: true, force: true })
   return updated
+}
+
+export function reorderAccountSlots(paths: UsagePaths, ids: string[]): AccountSlotConfig[] {
+  const current = loadAccountSlots(paths)
+  const byId = new Map(current.map((a) => [a.id, a]))
+  const ordered: AccountSlotConfig[] = []
+  for (const id of ids) {
+    const hit = byId.get(id)
+    if (hit) {
+      ordered.push(hit)
+      byId.delete(id)
+    }
+  }
+  for (const remaining of byId.values()) {
+    ordered.push(remaining)
+  }
+  saveAccountSlots(paths, ordered)
+  return ordered
 }
 
 export function clearProfileCredentials(paths: UsagePaths, accountId: string): void {

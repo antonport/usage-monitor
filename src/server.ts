@@ -9,6 +9,7 @@ import {
   loadAccountSlots,
   profileDirForAccount,
   removeAccountSlot,
+  reorderAccountSlots,
   resolveUsagePaths,
   seedProfileFromHost,
   updateAccountSlot
@@ -243,6 +244,17 @@ export async function startServer(): Promise<void> {
         cancelLoginSession(accountId)
         removeAccountSlot(paths, accountId)
         invalidateAccountCache(accountId)
+        const snap = await buildUsageSnapshot(paths)
+        sendJson(res, 200, snap)
+        return
+      }
+
+      if (req.method === 'POST' && url.pathname === '/account/reorder') {
+        const body = await readBody(req)
+        const ids = Array.isArray(body.ids)
+          ? (body.ids as unknown[]).filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+          : []
+        reorderAccountSlots(paths, ids)
         const snap = await buildUsageSnapshot(paths)
         sendJson(res, 200, snap)
         return

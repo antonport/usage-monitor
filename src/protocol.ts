@@ -52,6 +52,11 @@ declare module 'orca' {
       input: { accountId: string }
       output: UsageMonitorSnapshot
     }
+    /** Persist custom order of account slots. */
+    'usageMonitor.reorderAccounts': {
+      input: { ids: string[] }
+      output: UsageMonitorSnapshot
+    }
     /** Connect or disconnect the panel from a remote headless Usage Monitor server (e.g. orca://orca.torq.run). */
     'usageMonitor.setRemote': {
       input: { url: string; token?: string }

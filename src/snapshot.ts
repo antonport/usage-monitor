@@ -54,6 +54,16 @@ async function fetchSingleAccount(
   }
 }
 
+function shortLabelForStatus(acc: AccountUsageSnapshot): string {
+  const cleaned = acc.label.trim()
+  if (cleaned) {
+    const first = cleaned.split(/\s+/)[0]
+    if (first && first.length <= 7) return first
+    return cleaned.slice(0, 6)
+  }
+  return acc.provider === 'claude' ? 'C' : acc.provider === 'codex' ? 'X' : 'G'
+}
+
 export function computeStatusBar(accounts: readonly AccountUsageSnapshot[]): {
   text: string
   tone: StatusTone
@@ -63,24 +73,14 @@ export function computeStatusBar(accounts: readonly AccountUsageSnapshot[]): {
     const needsReauth = accounts.some((a) => a.status === 'needs_reauth')
     return needsReauth
       ? { text: 'Usage: Re-auth needed', tone: 'warning' }
-      : { text: 'Usage: Sign in', tone: 'neutral' }
+      : { text: accounts.length === 0 ? 'Usage: Add account' : 'Usage: Sign in', tone: 'neutral' }
   }
 
   let maxUsed = 0
   const parts: string[] = []
-  let claudeIdx = 0
 
   for (const acc of signedIn) {
-    let prefix: string
-    if (acc.provider === 'claude') {
-      claudeIdx += 1
-      prefix = `C${claudeIdx}`
-    } else if (acc.provider === 'codex') {
-      prefix = 'X'
-    } else {
-      prefix = 'G'
-    }
-
+    const prefix = shortLabelForStatus(acc)
     const b5h = acc.buckets.find((b) => b.window === '5h')
     const bWk = acc.buckets.find((b) => b.window === 'weekly')
     for (const b of acc.buckets) {

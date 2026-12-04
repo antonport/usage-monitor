@@ -12,6 +12,7 @@
   "files": [
     "../src/types.ts",
     "../src/config-store.ts",
+    "../src/config-store.test.ts",
     "../src/providers/claude.ts",
     "../src/providers/codex.ts",
     "../src/providers/gemini.ts",

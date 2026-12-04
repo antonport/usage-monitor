@@ -91,10 +91,42 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
+        transition: border-color 0.12s, opacity 0.12s, background 0.12s;
       }
       .acc-card.claude { border-left: 3px solid var(--claude); }
       .acc-card.codex { border-left: 3px solid var(--codex); }
       .acc-card.gemini { border-left: 3px solid var(--gemini); }
+      .acc-card.dragging { opacity: 0.45; }
+      .acc-card.drag-over { border-color: var(--accent); background: rgba(59,130,246,0.06); }
+
+      .drag-handle {
+        cursor: grab;
+        color: var(--muted);
+        font-size: 12px;
+        padding: 1px 2px;
+        line-height: 1;
+        flex-shrink: 0;
+        opacity: 0.65;
+      }
+      .drag-handle:hover { opacity: 1; color: var(--fg); }
+      .drag-handle:active { cursor: grabbing; }
+
+      .name-btn {
+        background: transparent;
+        border: none;
+        padding: 1px 4px;
+        margin-left: -4px;
+        border-radius: 5px;
+        color: var(--fg);
+        font-weight: 700;
+        font-size: 13px;
+        text-align: left;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 100%;
+      }
+      .name-btn:hover { background: rgba(255,255,255,0.07); border: none; }
 
       .section-title {
         font-size: 11px;
@@ -199,8 +231,26 @@
         font: inherit;
         font-size: 12px;
       }
+      input.inline-rename {
+        padding: 3px 7px;
+        font-size: 12.5px;
+        font-weight: 650;
+        height: 26px;
+      }
       input:focus, select:focus { outline: none; border-color: var(--accent); }
       label.field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+
+      .empty {
+        text-align: center;
+        padding: 20px 14px;
+        background: var(--surface);
+        border: 1px dashed var(--border);
+        border-radius: var(--radius);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
 
       @keyframes spin { to { transform: rotate(360deg); } }
       .spin { display: inline-block; animation: spin 0.9s linear infinite; }
@@ -215,8 +265,13 @@
       const app = document.getElementById('app')
       let state = null
       let settingsOpen = false
+      let addOpen = false
       let busy = false
       let busyAccountId = null
+      let editingAccountId = null
+      let editLabelDraft = ''
+      let confirmRemoveId = null
+      let dragAccountId = null
       let actionError = null
       let notice = null
       let copiedKey = null
@@ -346,6 +401,42 @@
         }
       }
 
+      function renderAddAccountCard() {
+        return `
+          <div class="card stack" style="gap:8px; border-color: rgba(59,130,246,0.4);">
+            <div class="row between">
+              <span class="section-title" style="color:var(--fg);">Add Account</span>
+              <button class="xs ghost" id="btn-close-add">Cancel</button>
+            </div>
+            <label class="field">
+              <span>Provider</span>
+              <select id="sel-new-provider">
+                <option value="claude" ${drafts.newProvider === 'claude' ? 'selected' : ''}>Anthropic (Claude)</option>
+                <option value="codex" ${drafts.newProvider === 'codex' ? 'selected' : ''}>OpenAI Codex</option>
+                <option value="gemini" ${drafts.newProvider === 'gemini' ? 'selected' : ''}>Google Gemini / Antigravity (agy)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Display Name</span>
+              <input type="text" id="inp-new-label" placeholder="e.g. CONA Claude, Personal Codex, Gemini Work…" value="${esc(drafts.newLabel)}" />
+            </label>
+            ${
+              drafts.newProvider === 'claude'
+                ? `
+                  <label class="field">
+                    <span>Email hint (optional, pre-fills Claude sign-in)</span>
+                    <input type="text" id="inp-new-email" placeholder="anton@getcona.com" value="${esc(drafts.newEmailHint)}" />
+                  </label>
+                `
+                : ''
+            }
+            <div class="row">
+              <button class="sm primary" id="btn-add-account">+ Add Account</button>
+            </div>
+          </div>
+        `
+      }
+
       function renderLoginBox(acc) {
         const s = acc.loginSession
         if (!s) return ''
@@ -415,6 +506,8 @@
 
       function renderAccountCard(acc) {
         const isBusy = busyAccountId === acc.id
+        const isEditing = editingAccountId === acc.id
+        const isConfirmRemove = confirmRemoveId === acc.id
         const statusBadge =
           acc.status === 'ok'
             ? `<span class="badge ok">Active</span>`
@@ -429,18 +522,38 @@
         const metaParts = [acc.email, acc.orgName, acc.planType].filter(Boolean)
 
         return `
-          <div class="acc-card ${esc(acc.provider)}">
+          <div class="acc-card ${esc(acc.provider)}" draggable="${isEditing ? 'false' : 'true'}" data-acc-card="${esc(acc.id)}">
             <div class="row between nowrap" style="gap:6px;">
               <div class="row grow nowrap" style="gap:6px; overflow:hidden;">
+                <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
                 <span class="badge ${esc(acc.provider)}">${esc(providerLabel(acc.provider))}</span>
-                <span style="font-weight:700; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(acc.label)}</span>
+                ${
+                  isEditing
+                    ? `
+                      <input type="text" class="inline-rename grow" id="inp-rename-${esc(acc.id)}" data-rename-input="${esc(acc.id)}" value="${esc(editLabelDraft)}" />
+                      <button class="xs primary" data-save-rename="${esc(acc.id)}">Save</button>
+                      <button class="xs ghost" data-cancel-rename="1">Cancel</button>
+                    `
+                    : `
+                      <button class="name-btn grow" data-start-rename="${esc(acc.id)}" data-current-label="${esc(acc.label)}" title="Click to rename">
+                        ${esc(acc.label)}
+                      </button>
+                      <button class="xs ghost" data-start-rename="${esc(acc.id)}" data-current-label="${esc(acc.label)}" title="Rename account" style="opacity:0.65;">✎</button>
+                    `
+                }
               </div>
-              <div class="row nowrap" style="gap:4px;">
-                ${statusBadge}
-                <button class="xs ghost" data-refresh-acc="${esc(acc.id)}" ${isBusy ? 'disabled' : ''} title="Refresh this account">
-                  <span class="${isBusy ? 'spin' : ''}">↻</span>
-                </button>
-              </div>
+              ${
+                isEditing
+                  ? ''
+                  : `
+                    <div class="row nowrap" style="gap:4px;">
+                      ${statusBadge}
+                      <button class="xs ghost" data-refresh-acc="${esc(acc.id)}" ${isBusy ? 'disabled' : ''} title="Refresh this account">
+                        <span class="${isBusy ? 'spin' : ''}">↻</span>
+                      </button>
+                    </div>
+                  `
+              }
             </div>
 
             ${
@@ -464,15 +577,22 @@
               <span class="muted" style="font-size:10.5px;">${acc.updatedAt ? `Updated ${fmtAgo(acc.updatedAt)}` : ''}</span>
               <div class="row" style="gap:5px;">
                 ${
-                  acc.status === 'signed_out' || acc.status === 'needs_reauth'
+                  isConfirmRemove
                     ? `
-                      <button class="xs primary" data-start-login="${esc(acc.id)}" ${isBusy || acc.status === 'cli_missing' ? 'disabled' : ''}>Sign In</button>
-                      <button class="xs" data-seed-host="${esc(acc.id)}" ${isBusy || acc.status === 'cli_missing' ? 'disabled' : ''} title="Copy existing host CLI login into this isolated profile">Copy Host Login</button>
+                      <button class="xs danger" data-confirm-remove="${esc(acc.id)}" ${isBusy ? 'disabled' : ''}>Confirm Remove</button>
+                      <button class="xs ghost" data-cancel-remove="1">Cancel</button>
                     `
-                    : `
-                      <button class="xs ghost" data-start-login="${esc(acc.id)}" ${isBusy ? 'disabled' : ''}>Re-login</button>
-                      <button class="xs ghost danger" data-signout-acc="${esc(acc.id)}" ${isBusy ? 'disabled' : ''}>Sign Out</button>
-                    `
+                    : acc.status === 'signed_out' || acc.status === 'needs_reauth'
+                      ? `
+                        <button class="xs primary" data-start-login="${esc(acc.id)}" ${isBusy || acc.status === 'cli_missing' ? 'disabled' : ''}>Sign In</button>
+                        <button class="xs" data-seed-host="${esc(acc.id)}" ${isBusy || acc.status === 'cli_missing' ? 'disabled' : ''} title="Copy existing host CLI login into this isolated profile">Copy Host Login</button>
+                        <button class="xs ghost danger" data-arm-remove="${esc(acc.id)}" title="Remove account slot">✕</button>
+                      `
+                      : `
+                        <button class="xs ghost" data-start-login="${esc(acc.id)}" ${isBusy ? 'disabled' : ''}>Re-login</button>
+                        <button class="xs ghost" data-signout-acc="${esc(acc.id)}" ${isBusy ? 'disabled' : ''}>Sign Out</button>
+                        <button class="xs ghost danger" data-arm-remove="${esc(acc.id)}" title="Remove account slot">✕</button>
+                      `
                 }
               </div>
             </div>
@@ -510,45 +630,7 @@
               </div>
             </div>
 
-            <div class="card stack" style="gap:8px;">
-              <div class="section-title">Add Independent Account Slot</div>
-              <label class="field">
-                <span>Provider</span>
-                <select id="sel-new-provider">
-                  <option value="claude" ${drafts.newProvider === 'claude' ? 'selected' : ''}>Anthropic (Claude)</option>
-                  <option value="codex" ${drafts.newProvider === 'codex' ? 'selected' : ''}>OpenAI Codex</option>
-                  <option value="gemini" ${drafts.newProvider === 'gemini' ? 'selected' : ''}>Google Gemini / Antigravity (agy)</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Label</span>
-                <input type="text" id="inp-new-label" placeholder="e.g. Anthropic (CONA)" value="${esc(drafts.newLabel)}" />
-              </label>
-              <label class="field">
-                <span>Email hint (optional, pre-fills Claude login)</span>
-                <input type="text" id="inp-new-email" placeholder="anton@getcona.com" value="${esc(drafts.newEmailHint)}" />
-              </label>
-              <div class="row">
-                <button class="sm primary" id="btn-add-account">+ Add Account Slot</button>
-              </div>
-            </div>
-
-            <div class="card stack" style="gap:6px;">
-              <div class="section-title">Configured Account Slots (${state.accounts.length})</div>
-              ${state.accounts
-                .map(
-                  (acc) => `
-                  <div class="row between" style="padding:4px 0; border-top:1px solid var(--border);">
-                    <div class="row grow nowrap" style="gap:6px; overflow:hidden;">
-                      <span class="badge ${esc(acc.provider)}">${esc(providerLabel(acc.provider))}</span>
-                      <span style="font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(acc.label)}</span>
-                    </div>
-                    <button class="xs ghost danger" data-remove-acc="${esc(acc.id)}">Remove</button>
-                  </div>
-                `
-                )
-                .join('')}
-            </div>
+            ${renderAddAccountCard()}
           </div>
         `
       }
@@ -567,13 +649,18 @@
         app.innerHTML = `
           <div class="header">
             <div class="row" style="gap:6px;">
-              <button class="icon-btn ${settingsOpen ? 'active' : ''}" id="btn-settings" title="Settings (Server Connection, Manage Accounts)">⚙</button>
+              <button class="icon-btn ${settingsOpen ? 'active' : ''}" id="btn-settings" title="Settings (Server Connection, CLI Status)">⚙</button>
               <h1 class="title">Usage</h1>
               <span class="badge ${isRemote ? (state.remoteConnected ? 'ok' : 'danger') : ''}">
                 <span class="dot"></span>${esc(hostLabel)}
               </span>
             </div>
             <div class="row" style="gap:6px;">
+              ${
+                !settingsOpen
+                  ? `<button class="sm ${addOpen ? 'primary' : ''}" id="btn-toggle-add" title="Add an Anthropic, Codex, or Gemini account">+ Add</button>`
+                  : ''
+              }
               ${
                 updateStatus && updateStatus.updateAvailable
                   ? `<button class="sm" id="btn-update" ${updateBusy ? 'disabled' : ''}>${updateBusy ? 'Updating…' : '⬆ Update'}</button>`
@@ -593,11 +680,94 @@
           ${
             settingsOpen
               ? renderSettingsView()
-              : `<div class="stack">${state.accounts.map(renderAccountCard).join('')}</div>`
+              : `
+                ${addOpen ? renderAddAccountCard() : ''}
+                ${
+                  state.accounts.length > 0
+                    ? `<div class="stack" id="accounts-list">${state.accounts.map(renderAccountCard).join('')}</div>`
+                    : `
+                      <div class="empty">
+                        <div style="font-weight:650;">No accounts configured</div>
+                        <div class="muted">Add any Anthropic (Claude), OpenAI Codex, or Google Gemini / Antigravity account to track its usage independently.</div>
+                        <button class="sm primary" id="btn-empty-add">+ Add Account</button>
+                      </div>
+                    `
+                }
+              `
           }
         `
 
         bindEvents()
+        if (editingAccountId) {
+          const inp = document.getElementById(`inp-rename-${editingAccountId}`)
+          if (inp) {
+            inp.focus()
+            inp.select()
+          }
+        }
+      }
+
+      function wireCardDragAndDrop() {
+        const list = document.getElementById('accounts-list')
+        if (!list) return
+        list.querySelectorAll('.acc-card').forEach((el) => {
+          el.addEventListener('dragstart', (ev) => {
+            if (editingAccountId) {
+              ev.preventDefault()
+              return
+            }
+            dragAccountId = el.dataset.accCard
+            el.classList.add('dragging')
+            ev.dataTransfer.effectAllowed = 'move'
+            ev.dataTransfer.setData('text/plain', dragAccountId)
+          })
+          el.addEventListener('dragend', () => {
+            el.classList.remove('dragging')
+            list.querySelectorAll('.drag-over').forEach((n) => n.classList.remove('drag-over'))
+            dragAccountId = null
+          })
+          el.addEventListener('dragover', (ev) => {
+            ev.preventDefault()
+            if (!dragAccountId || dragAccountId === el.dataset.accCard) return
+            el.classList.add('drag-over')
+          })
+          el.addEventListener('dragleave', () => {
+            el.classList.remove('drag-over')
+          })
+          el.addEventListener('drop', async (ev) => {
+            ev.preventDefault()
+            el.classList.remove('drag-over')
+            const fromId = dragAccountId
+            const toId = el.dataset.accCard
+            dragAccountId = null
+            if (!fromId || !toId || fromId === toId || !state) return
+            const ids = state.accounts.map((a) => a.id).filter((id) => id !== fromId)
+            const idx = ids.indexOf(toId)
+            if (idx < 0) return
+            ids.splice(idx, 0, fromId)
+            const byId = new Map(state.accounts.map((a) => [a.id, a]))
+            state.accounts = ids.map((id) => byId.get(id)).filter(Boolean)
+            render()
+            await req('usageMonitor.reorderAccounts', { ids })
+          })
+        })
+      }
+
+      async function saveRename(accountId) {
+        const nextLabel = editLabelDraft.trim()
+        editingAccountId = null
+        if (!nextLabel) {
+          render()
+          return
+        }
+        // Optimistic update
+        if (state) {
+          state.accounts = state.accounts.map((a) =>
+            a.id === accountId ? { ...a, label: nextLabel } : a
+          )
+        }
+        render()
+        await req('usageMonitor.updateAccount', { accountId, label: nextLabel })
       }
 
       function bindEvents() {
@@ -605,6 +775,8 @@
         if (btnSettings) {
           btnSettings.addEventListener('click', () => {
             settingsOpen = !settingsOpen
+            addOpen = false
+            editingAccountId = null
             notice = null
             render()
           })
@@ -613,6 +785,28 @@
         if (btnCloseSettings) {
           btnCloseSettings.addEventListener('click', () => {
             settingsOpen = false
+            render()
+          })
+        }
+
+        const btnToggleAdd = document.getElementById('btn-toggle-add')
+        if (btnToggleAdd) {
+          btnToggleAdd.addEventListener('click', () => {
+            addOpen = !addOpen
+            render()
+          })
+        }
+        const btnEmptyAdd = document.getElementById('btn-empty-add')
+        if (btnEmptyAdd) {
+          btnEmptyAdd.addEventListener('click', () => {
+            addOpen = true
+            render()
+          })
+        }
+        const btnCloseAdd = document.getElementById('btn-close-add')
+        if (btnCloseAdd) {
+          btnCloseAdd.addEventListener('click', () => {
+            addOpen = false
             render()
           })
         }
@@ -631,6 +825,62 @@
             render()
           })
         }
+
+        // Inline rename handlers
+        app.querySelectorAll('[data-start-rename]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            editingAccountId = btn.dataset.startRename
+            editLabelDraft = btn.dataset.currentLabel || ''
+            confirmRemoveId = null
+            render()
+          })
+        })
+        app.querySelectorAll('[data-rename-input]').forEach((inp) => {
+          inp.addEventListener('input', (e) => (editLabelDraft = e.target.value))
+          inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              void saveRename(inp.dataset.renameInput)
+            } else if (e.key === 'Escape') {
+              editingAccountId = null
+              render()
+            }
+          })
+        })
+        app.querySelectorAll('[data-save-rename]').forEach((btn) => {
+          btn.addEventListener('click', () => void saveRename(btn.dataset.saveRename))
+        })
+        app.querySelectorAll('[data-cancel-rename]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            editingAccountId = null
+            render()
+          })
+        })
+
+        // Two-step remove handlers
+        app.querySelectorAll('[data-arm-remove]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            confirmRemoveId = btn.dataset.armRemove
+            render()
+          })
+        })
+        app.querySelectorAll('[data-cancel-remove]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            confirmRemoveId = null
+            render()
+          })
+        })
+        app.querySelectorAll('[data-confirm-remove]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.confirmRemove
+            confirmRemoveId = null
+            busyAccountId = id
+            render()
+            await req('usageMonitor.removeAccount', { accountId: id }, 30000)
+            busyAccountId = null
+            render()
+          })
+        })
 
         app.querySelectorAll('[data-refresh-acc]').forEach((btn) => {
           btn.addEventListener('click', async () => {
@@ -663,6 +913,21 @@
         app.querySelectorAll('[data-code-input]').forEach((inp) => {
           inp.addEventListener('input', (e) => {
             codeDrafts[inp.dataset.codeInput] = e.target.value
+          })
+          inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              const id = inp.dataset.codeInput
+              const code = (codeDrafts[id] || '').trim()
+              if (code) {
+                busyAccountId = id
+                render()
+                void req('usageMonitor.submitLoginCode', { accountId: id, code }, 45000).then((res) => {
+                  if (res) codeDrafts[id] = ''
+                  busyAccountId = null
+                  render()
+                })
+              }
+            }
           })
         })
 
@@ -731,7 +996,39 @@
           })
         })
 
-        // Settings bindings
+        // Add account form bindings (works in both inline card and settings)
+        const selProv = document.getElementById('sel-new-provider')
+        if (selProv) {
+          selProv.addEventListener('change', (e) => {
+            drafts.newProvider = e.target.value
+            render()
+          })
+        }
+        const inpLabel = document.getElementById('inp-new-label')
+        if (inpLabel) inpLabel.addEventListener('input', (e) => (drafts.newLabel = e.target.value))
+        const inpEmail = document.getElementById('inp-new-email')
+        if (inpEmail) inpEmail.addEventListener('input', (e) => (drafts.newEmailHint = e.target.value))
+
+        const btnAdd = document.getElementById('btn-add-account')
+        if (btnAdd) {
+          btnAdd.addEventListener('click', async () => {
+            const label = drafts.newLabel.trim() || providerLabel(drafts.newProvider)
+            const res = await req('usageMonitor.addAccount', {
+              provider: drafts.newProvider,
+              label,
+              emailHint: drafts.newProvider === 'claude' ? drafts.newEmailHint.trim() || undefined : undefined
+            })
+            if (res) {
+              drafts.newLabel = ''
+              drafts.newEmailHint = ''
+              addOpen = false
+              settingsOpen = false
+              render()
+            }
+          })
+        }
+
+        // Server connection bindings
         const inpUrl = document.getElementById('inp-remote-url')
         if (inpUrl) inpUrl.addEventListener('input', (e) => (drafts.remoteUrl = e.target.value))
         const inpTok = document.getElementById('inp-remote-token')
@@ -757,40 +1054,16 @@
           })
         }
 
-        const selProv = document.getElementById('sel-new-provider')
-        if (selProv) selProv.addEventListener('change', (e) => (drafts.newProvider = e.target.value))
-        const inpLabel = document.getElementById('inp-new-label')
-        if (inpLabel) inpLabel.addEventListener('input', (e) => (drafts.newLabel = e.target.value))
-        const inpEmail = document.getElementById('inp-new-email')
-        if (inpEmail) inpEmail.addEventListener('input', (e) => (drafts.newEmailHint = e.target.value))
-
-        const btnAdd = document.getElementById('btn-add-account')
-        if (btnAdd) {
-          btnAdd.addEventListener('click', async () => {
-            const label = drafts.newLabel.trim() || `${providerLabel(drafts.newProvider)}`
-            await req('usageMonitor.addAccount', {
-              provider: drafts.newProvider,
-              label,
-              emailHint: drafts.newEmailHint.trim() || undefined
-            })
-            drafts.newLabel = ''
-            drafts.newEmailHint = ''
-            render()
-          })
-        }
-
-        app.querySelectorAll('[data-remove-acc]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            void req('usageMonitor.removeAccount', { accountId: btn.dataset.removeAcc })
-          })
-        })
+        wireCardDragAndDrop()
       }
 
       orca.plugin.on('usageMonitor.updated', (next) => {
-        state = next
-        syncLoginPolling()
-        if (!next.remoteError) actionError = null
-        render()
+        if (!dragAccountId && !editingAccountId) {
+          state = next
+          syncLoginPolling()
+          if (!next.remoteError) actionError = null
+          render()
+        }
       })
 
       void req('usageMonitor.state', { refresh: true }, 60000)

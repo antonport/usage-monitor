@@ -5,6 +5,7 @@ import {
   loadAccountSlots,
   profileDirForAccount,
   removeAccountSlot,
+  reorderAccountSlots,
   resolveUsagePaths,
   seedProfileFromHost,
   updateAccountSlot
@@ -292,6 +293,14 @@ export default function activate(orca: OrcaWorkerApi): void {
       cancelLoginSession(accountId)
       removeAccountSlot(paths, accountId)
       invalidateAccountCache(accountId)
+      return publish()
+    })
+  )
+
+  orca.panels.handle('usageMonitor.reorderAccounts', async ({ ids }) =>
+    forwardOrLocal('/account/reorder', { ids }, async () => {
+      const paths = resolveUsagePaths()
+      reorderAccountSlots(paths, ids)
       return publish()
     })
   )
