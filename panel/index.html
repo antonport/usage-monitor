@@ -73,6 +73,7 @@
       .badge.ok { color: var(--ok-fg); background: var(--ok-bg); border-color: rgba(34,197,94,0.35); }
       .badge.warn { color: var(--warn-fg); background: var(--warn-bg); border-color: rgba(245,158,11,0.35); }
       .badge.danger { color: var(--danger-fg); background: var(--danger-bg); border-color: rgba(239,68,68,0.35); }
+      .badge svg { width: 12px; height: 12px; flex-shrink: 0; display: block; }
       .badge.claude { color: var(--claude-fg); background: var(--claude-bg); border-color: var(--claude-border); }
       .badge.codex { color: var(--codex-fg); background: var(--codex-bg); border-color: var(--codex-border); }
       .badge.gemini { color: var(--gemini-fg); background: var(--gemini-bg); border-color: var(--gemini-border); }
@@ -298,9 +299,26 @@
       }
 
       function providerLabel(p) {
-        if (p === 'claude') return 'Anthropic'
+        if (p === 'claude') return 'Claude'
         if (p === 'codex') return 'Codex'
-        return 'Gemini / agy'
+        return 'Gemini'
+      }
+
+      function providerIcon(p) {
+        if (p === 'claude') {
+          // Claude / Anthropic starburst mark
+          return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.8l1.65 6.95 5.65-4.35-3.45 6.25 7.05 1.35-7.05 1.35 3.45 6.25-5.65-4.35L12 22.2l-1.65-6.95-5.65 4.35 3.45-6.25L1.1 12l7.05-1.35L4.7 4.4l5.65 4.35L12 1.8z"/></svg>`
+        }
+        if (p === 'codex') {
+          // OpenAI / Codex hexagonal knot mark
+          return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07zM13.26 22.43a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.79.79 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5zM3.6 18.3a4.47 4.47 0 0 1-.54-3.01l.14.09 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06L9.74 19.95a4.5 4.5 0 0 1-6.14-1.65zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9zm16.6 3.86L13.1 8.36l2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.67a.79.79 0 0 0-.4-.66zm2.01-3.02l-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86L6.29 11.7a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08L8.7 5.46a.79.79 0 0 0-.39.68zm1.1-2.37l2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5z"/></svg>`
+        }
+        // Google Gemini 4-point star mark
+        return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5c.6 5.6 4.9 9.9 10.5 10.5-5.6.6-9.9 4.9-10.5 10.5-.6-5.6-4.9-9.9-10.5-10.5C7.1 11.4 11.4 7.1 12 1.5z"/></svg>`
+      }
+
+      function renderProviderBadge(p) {
+        return `<span class="badge ${esc(p)}">${providerIcon(p)}${esc(providerLabel(p))}</span>`
       }
 
       function fillClassFor(pct) {
@@ -541,7 +559,7 @@
             <div class="row between nowrap" style="gap:6px;">
               <div class="row grow nowrap" style="gap:6px; overflow:hidden;">
                 <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
-                <span class="badge ${esc(acc.provider)}">${esc(providerLabel(acc.provider))}</span>
+                ${renderProviderBadge(acc.provider)}
                 ${
                   isEditing
                     ? `
@@ -623,9 +641,9 @@
             <div class="row between">
               <button class="sm" id="btn-close-settings">← Back to Usage</button>
               <div class="row" style="gap:4px;">
-                <span class="badge ${cli.claude ? 'ok' : 'danger'}">claude</span>
-                <span class="badge ${cli.codex ? 'ok' : 'danger'}">codex</span>
-                <span class="badge ${cli.agy ? 'ok' : 'danger'}">agy</span>
+                <span class="badge ${cli.claude ? 'ok' : 'danger'}">${providerIcon('claude')}claude</span>
+                <span class="badge ${cli.codex ? 'ok' : 'danger'}">${providerIcon('codex')}codex</span>
+                <span class="badge ${cli.agy ? 'ok' : 'danger'}">${providerIcon('gemini')}agy</span>
               </div>
             </div>
 
