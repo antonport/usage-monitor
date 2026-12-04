@@ -1151,7 +1151,7 @@
         }
       })
 
-      void req('usageMonitor.state', { refresh: true }, 60000)
+      void req('usageMonitor.state', { refresh: false }, 60000)
       void checkUpdate()
       setInterval(() => void checkUpdate(), 6 * 60 * 60 * 1000)
     </script>

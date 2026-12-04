@@ -47,6 +47,7 @@ export type AccountUsageSnapshot = {
   extraInfo: string | null
   error: string | null
   updatedAt: number | null
+  rateLimitedUntil?: number | null
   loginSession: LoginSessionState | null
 }
 

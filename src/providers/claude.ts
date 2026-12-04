@@ -251,6 +251,21 @@ export async function fetchClaudeAccountUsage(
         error: `OAuth token expired or rejected (HTTP ${res.status}). Click Sign In to refresh.`
       }
     }
+    if (res.status === 429) {
+      const retryAfterRaw = res.headers.get('retry-after')
+      const retrySec = retryAfterRaw ? Number(retryAfterRaw) : Number.NaN
+      const cooldownMs =
+        Number.isFinite(retrySec) && retrySec > 0
+          ? Math.min(15 * 60_000, Math.max(60_000, Math.round(retrySec * 1000)))
+          : 5 * 60_000
+      return {
+        ...base,
+        status: 'error',
+        buckets: [],
+        rateLimitedUntil: Date.now() + cooldownMs,
+        error: `Anthropic rate limit (HTTP 429) — backing off ${Math.round(cooldownMs / 60_000)}m.`
+      }
+    }
     if (!res.ok) {
       const body = (await res.text()).slice(0, 200)
       return {

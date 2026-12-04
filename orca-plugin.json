@@ -47,10 +47,10 @@
       {
         "key": "pollIntervalSec",
         "title": "Auto-refresh interval (seconds)",
-        "description": "How often Usage Monitor refreshes quotas across all signed-in accounts.",
+        "description": "How often Usage Monitor refreshes quotas across all signed-in accounts (Claude is cached for 5 minutes to stay well under Anthropic's usage rate limit).",
         "type": "integer",
-        "default": 120,
-        "minimum": 30,
+        "default": 300,
+        "minimum": 60,
         "maximum": 3600
       }
     ]

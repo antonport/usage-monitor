@@ -92,13 +92,20 @@ async function runOrcaJson(args: string[], timeoutMs: number): Promise<unknown> 
     })
     return JSON.parse(stdout)
   } catch (err) {
-    const out = (err as { stdout?: string }).stdout?.trim()
-    if (out) {
+    const e = err as { stdout?: string; stderr?: string; message?: string }
+    for (const raw of [e.stdout, e.stderr]) {
+      const trimmed = raw?.trim()
+      if (!trimmed) continue
       try {
-        return JSON.parse(out)
+        return JSON.parse(trimmed)
       } catch {
         // fall through
       }
+    }
+    const combined = `${e.stdout ?? ''}\n${e.stderr ?? ''}\n${e.message ?? ''}`.trim()
+    const approve = findApproveCommand(combined)
+    if (approve) {
+      return { ok: false, message: combined.slice(0, 300), approveCommand: approve }
     }
     throw err
   }

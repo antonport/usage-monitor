@@ -38,8 +38,8 @@ async function getRemoteConfig(orca: OrcaWorkerApi): Promise<{ url: string; toke
 
 async function getPollIntervalMs(orca: OrcaWorkerApi): Promise<number> {
   const raw = await orca.settings.get('pollIntervalSec')
-  const sec = typeof raw === 'number' && Number.isFinite(raw) ? raw : 120
-  return Math.max(30, Math.min(3600, Math.round(sec))) * 1000
+  const sec = typeof raw === 'number' && Number.isFinite(raw) ? raw : 300
+  return Math.max(60, Math.min(3600, Math.round(sec))) * 1000
 }
 
 async function callRemoteApi<T>(
@@ -346,7 +346,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     void rescheduleTimer().then(() => publish())
   })
 
-  void rescheduleTimer().then(() => publish({ forceRefresh: true }))
+  void rescheduleTimer().then(() => publish({ forceRefresh: false }))
 }
 
 export function deactivate(): void {
