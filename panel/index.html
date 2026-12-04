@@ -377,6 +377,37 @@
         }
       }
 
+      async function copyTextReliable(text) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text)
+            return true
+          }
+        } catch {
+          // blocked by sandboxed iframe; fall through
+        }
+        try {
+          const ta = document.createElement('textarea')
+          ta.value = text
+          ta.style.position = 'fixed'
+          ta.style.opacity = '0'
+          document.body.appendChild(ta)
+          ta.focus()
+          ta.select()
+          const ok = document.execCommand('copy')
+          document.body.removeChild(ta)
+          if (ok) return true
+        } catch {
+          // fall through to native worker pbcopy
+        }
+        try {
+          const res = await orca.plugin.request('usageMonitor.copyText', { text }, { timeoutMs: 5000 })
+          return Boolean(res && res.copied)
+        } catch {
+          return false
+        }
+      }
+
       async function checkUpdate() {
         try {
           updateStatus = await orca.plugin.request('usageMonitor.checkUpdate', undefined, { timeoutMs: 25000 })
@@ -1033,8 +1064,8 @@
 
         app.querySelectorAll('[data-copy-text]').forEach((btn) => {
           btn.addEventListener('click', async () => {
-            try {
-              await navigator.clipboard.writeText(btn.dataset.copyText)
+            const ok = await copyTextReliable(btn.dataset.copyText)
+            if (ok) {
               copiedKey = btn.dataset.copyKey
               render()
               setTimeout(() => {
@@ -1043,8 +1074,9 @@
                   render()
                 }
               }, 1400)
-            } catch {
-              // ignore
+            } else {
+              actionError = 'Could not copy automatically — select the text and press ⌘C.'
+              render()
             }
           })
         })

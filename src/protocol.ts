@@ -66,6 +66,8 @@ declare module 'orca' {
     'usageMonitor.checkUpdate': { output: PluginUpdateStatus }
     /** Run `orca plugin update` for this plugin. */
     'usageMonitor.applyUpdate': { input: { pluginKey: string }; output: PluginUpdateResult }
+    /** Copy text to the desktop clipboard via OS clipboard utility (fallback for sandboxed iframe). */
+    'usageMonitor.copyText': { input: { text: string }; output: { copied: boolean } }
   }
 
   interface PluginPanelEvents {

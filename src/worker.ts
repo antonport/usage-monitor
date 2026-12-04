@@ -1,3 +1,5 @@
+import { spawn } from 'node:child_process'
+import { platform } from 'node:os'
 import type { OrcaWorkerApi } from 'orca/worker'
 import {
   addAccountSlot,
@@ -319,6 +321,21 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('usageMonitor.applyUpdate', async ({ pluginKey }) =>
     applyPluginUpdate(pluginKey)
   )
+  orca.panels.handle('usageMonitor.copyText', async ({ text }) => {
+    const cmd =
+      platform() === 'darwin'
+        ? { bin: 'pbcopy', args: [] }
+        : platform() === 'win32'
+          ? { bin: 'clip', args: [] }
+          : { bin: 'xclip', args: ['-selection', 'clipboard'] }
+    const copied = await new Promise<boolean>((resolve) => {
+      const child = spawn(cmd.bin, cmd.args, { stdio: ['pipe', 'ignore', 'ignore'] })
+      child.on('error', () => resolve(false))
+      child.on('exit', (code) => resolve(code === 0))
+      child.stdin.end(text)
+    })
+    return { copied }
+  })
 
   orca.commands.register('usageMonitor.refresh', async () => {
     const snap = await publish({ forceRefresh: true })
