@@ -872,25 +872,6 @@
           }
         }
 
-        // Colored weekly target boundary marker
-        let paceMarkerSvg = ''
-        if (hasTarget) {
-          const mOut = polarPoint(cx, cy, r + 5.5, targetDeg)
-          const mIn = polarPoint(cx, cy, r - 6.5, targetDeg)
-          const overPts = Math.round(clamped - clampedElapsed)
-          const tip =
-            overPts > 0
-              ? `Target pace: ${Math.round(clampedElapsed)}% (${overPts}% over target)`
-              : `Target pace: ${Math.round(clampedElapsed)}% (${Math.abs(overPts)}% spare)`
-          paceMarkerSvg = `
-            <g>
-              <title>${tip}</title>
-              <line x1="${mOut.x.toFixed(2)}" y1="${mOut.y.toFixed(2)}" x2="${mIn.x.toFixed(2)}" y2="${mIn.y.toFixed(2)}" stroke="var(--surface)" stroke-width="4.4" stroke-linecap="round" />
-              <line x1="${mOut.x.toFixed(2)}" y1="${mOut.y.toFixed(2)}" x2="${mIn.x.toFixed(2)}" y2="${mIn.y.toFixed(2)}" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" />
-            </g>
-          `
-        }
-
         return `
           <svg class="gauge-svg hero" viewBox="0 0 140 132" role="img" aria-label="${esc(label)}: ${Math.round(clamped)}% used">
             <path d="${trackD}" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="8.5" stroke-linecap="butt" />
@@ -898,7 +879,6 @@
             ${baseValD ? `<path d="${baseValD}" fill="none" stroke="${baseArcColor}" stroke-width="8.5" stroke-linecap="butt" />` : ''}
             ${overValD ? `<path d="${overValD}" fill="none" stroke="var(--danger-fg)" stroke-width="8.5" stroke-linecap="butt" />` : ''}
             ${ticksSvg}
-            ${paceMarkerSvg}
             <text x="${cx}" y="${cy - 1}" text-anchor="middle" dominant-baseline="central" fill="${stroke}" font-size="22" font-weight="800" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="-0.6">${Math.round(clamped)}</text>
             <text x="${cx}" y="${cy + 14.5}" text-anchor="middle" dominant-baseline="central" fill="var(--muted)" font-size="8.5" font-weight="550">${esc(sublabel)}</text>
             <text x="${cx}" y="121" text-anchor="middle" dominant-baseline="central" fill="var(--fg)" font-size="9.5" font-weight="650">${esc(label)}</text>
