@@ -78,6 +78,34 @@
       .badge.codex { color: var(--codex-fg); background: var(--codex-bg); border-color: var(--codex-border); }
       .badge.gemini { color: var(--gemini-fg); background: var(--gemini-bg); border-color: var(--gemini-border); }
 
+      .provider-logo {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+      }
+      .provider-logo svg { width: 22px; height: 22px; display: block; }
+      .provider-logo.claude { color: var(--claude-fg); background: var(--claude-bg); border-color: var(--claude-border); }
+      .provider-logo.codex { color: var(--codex-fg); background: var(--codex-bg); border-color: var(--codex-border); }
+      .provider-logo.gemini { color: var(--gemini-fg); background: var(--gemini-bg); border-color: var(--gemini-border); }
+      .provider-logo.sm { width: 26px; height: 26px; border-radius: 7px; }
+      .provider-logo.sm svg { width: 16px; height: 16px; }
+
+      .settings-acc-row {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px 0;
+        border-top: 1px solid var(--border);
+      }
+      .settings-acc-row:first-child { border-top: none; padding-top: 2px; }
+      .settings-acc-row:last-child { padding-bottom: 2px; }
+
       .card {
         background: var(--surface);
         border: 1px solid var(--border);
@@ -130,8 +158,9 @@
         margin-left: -4px;
         border-radius: 5px;
         color: var(--fg);
-        font-weight: 700;
-        font-size: 13px;
+        font-weight: 750;
+        font-size: 15px;
+        letter-spacing: -0.015em;
         text-align: left;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -246,18 +275,23 @@
       .gauge-reset-val {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-variant-numeric: tabular-nums;
-        font-size: 17px;
+        font-size: 18px;
         font-weight: 800;
         letter-spacing: -0.025em;
         color: var(--fg);
         white-space: nowrap;
       }
+      .gauge-reset-val.compact {
+        font-size: 13.5px;
+        font-weight: 750;
+      }
       .gauge-reset-val.danger { color: var(--danger-fg); }
       .gauge-reset-val.warn { color: var(--warn-fg); }
       .gauge-foot-sub {
-        font-size: 10px;
+        font-size: 10.5px;
         color: var(--muted);
         white-space: nowrap;
+        font-variant-numeric: tabular-nums;
       }
 
       .login-box {
@@ -386,8 +420,8 @@
         return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5c.6 5.6 4.9 9.9 10.5 10.5-5.6.6-9.9 4.9-10.5 10.5-.6-5.6-4.9-9.9-10.5-10.5C7.1 11.4 11.4 7.1 12 1.5z"/></svg>`
       }
 
-      function renderProviderBadge(p) {
-        return `<span class="badge ${esc(p)}">${providerIcon(p)}${esc(providerLabel(p))}</span>`
+      function renderProviderLogo(p, small = false) {
+        return `<span class="provider-logo ${esc(p)} ${small ? 'sm' : ''}" title="${esc(providerLabel(p))}" aria-label="${esc(providerLabel(p))}">${providerIcon(p)}</span>`
       }
 
       function fillClassFor(pct) {
@@ -748,13 +782,22 @@
         `
       }
 
+      function fmtResetTimeOnly(resetsAt) {
+        if (!resetsAt || !Number.isFinite(resetsAt)) return ''
+        return new Intl.DateTimeFormat(undefined, {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).format(new Date(resetsAt))
+      }
+
       function renderBucket(b) {
         const fc = fillClassFor(b.usedPercent)
         const isWeekly = b.window === 'weekly'
         const now = Date.now()
         const cd = b.resetsAt ? fmtCountdownParts(b.resetsAt, now) : null
         const shortLabel = b.label
-          .replace(/^5-Hour Session$/i, '5-Hour')
+          .replace(/^5-Hour Session$/i, '5h')
           .replace(/^7-Day Weekly$/i, 'Weekly')
 
         if (isWeekly) {
@@ -765,26 +808,33 @@
             : b.resetLabel
               ? `<div class="gauge-reset-hero"><span class="gauge-reset-val ${fc}">${esc(b.resetLabel)}</span></div>`
               : ''
-          const subLine = b.resetsAt
-            ? `${fmtResetDateTime(b.resetsAt, now)} · ${b.remainingPercent}% left`
-            : `${b.remainingPercent}% left`
+          const subLine = b.resetsAt ? fmtResetDateTime(b.resetsAt, now) : ''
           return `
             <div class="gauge-cell weekly ${fc}">
-              ${renderHeroGaugeSvg(b.usedPercent, shortLabel, '% used')}
+              ${renderHeroGaugeSvg(b.usedPercent, shortLabel, '%')}
               <div class="gauge-foot">
                 ${heroHtml}
-                <span class="gauge-foot-sub">${esc(subLine)}</span>
+                ${subLine ? `<span class="gauge-foot-sub">${esc(subLine)}</span>` : ''}
               </div>
             </div>
           `
         }
 
+        const compactResetHtml = cd
+          ? cd.prefix
+            ? `<div class="gauge-reset-hero"><span class="gauge-reset-prefix">↻</span><span class="gauge-reset-val compact ${fc}">${esc(cd.value)}</span></div>`
+            : `<div class="gauge-reset-hero"><span class="gauge-reset-val compact ${fc}">${esc(cd.value)}</span></div>`
+          : b.resetLabel
+            ? `<span class="gauge-foot-sub">${esc(b.resetLabel)}</span>`
+            : ''
+        const compactSub = b.resetsAt ? fmtResetTimeOnly(b.resetsAt) : ''
+
         return `
           <div class="gauge-cell ${fc}">
             ${renderCompactGaugeSvg(b.usedPercent, shortLabel)}
             <div class="gauge-foot">
-              <span class="gauge-foot-sub">${b.resetsAt ? `Resets ${esc(cd ? cd.compact : b.resetLabel || '')}` : esc(b.resetLabel || `${b.remainingPercent}% left`)}</span>
-              <span class="gauge-foot-sub">${b.remainingPercent}% left</span>
+              ${compactResetHtml}
+              ${compactSub ? `<span class="gauge-foot-sub">${esc(compactSub)}</span>` : ''}
             </div>
           </div>
         `
@@ -793,26 +843,27 @@
       function renderAccountCard(acc) {
         const isBusy = busyAccountId === acc.id
         const isEditing = editingAccountId === acc.id
-        const isConfirmRemove = confirmRemoveId === acc.id
         const statusBadge =
           acc.status === 'ok'
-            ? `<span class="badge ok">Active</span>`
+            ? ''
             : acc.status === 'signed_out'
               ? `<span class="badge">Signed out</span>`
               : acc.status === 'needs_reauth'
-                ? `<span class="badge warn">Re-auth needed</span>`
+                ? `<span class="badge warn">Re-auth</span>`
                 : acc.status === 'cli_missing'
                   ? `<span class="badge danger">CLI missing</span>`
                   : `<span class="badge danger">Error</span>`
 
-        const metaParts = [acc.email, acc.orgName, acc.planType].filter(Boolean)
+        const metaTip = [providerLabel(acc.provider), acc.email, acc.orgName, acc.planType, acc.updatedAt ? `Updated ${fmtAgo(acc.updatedAt)}` : '']
+          .filter(Boolean)
+          .join(' · ')
 
         return `
           <div class="acc-card ${esc(acc.provider)}" draggable="${isEditing ? 'false' : 'true'}" data-acc-card="${esc(acc.id)}">
-            <div class="row between nowrap" style="gap:6px;">
-              <div class="row grow nowrap" style="gap:6px; overflow:hidden;">
+            <div class="row between nowrap" style="gap:8px;">
+              <div class="row grow nowrap" style="gap:8px; overflow:hidden;">
                 <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
-                ${renderProviderBadge(acc.provider)}
+                ${renderProviderLogo(acc.provider)}
                 ${
                   isEditing
                     ? `
@@ -821,10 +872,9 @@
                       <button class="xs ghost" data-cancel-rename="1">Cancel</button>
                     `
                     : `
-                      <button class="name-btn grow" data-start-rename="${esc(acc.id)}" data-current-label="${esc(acc.label)}" title="Click to rename">
+                      <button class="name-btn grow" data-start-rename="${esc(acc.id)}" data-current-label="${esc(acc.label)}" title="${esc(metaTip)} — click to rename">
                         ${esc(acc.label)}
                       </button>
-                      <button class="xs ghost" data-start-rename="${esc(acc.id)}" data-current-label="${esc(acc.label)}" title="Rename account" style="opacity:0.65;">✎</button>
                     `
                 }
               </div>
@@ -834,19 +884,13 @@
                   : `
                     <div class="row nowrap" style="gap:4px;">
                       ${statusBadge}
-                      <button class="xs ghost" data-refresh-acc="${esc(acc.id)}" ${isBusy ? 'disabled' : ''} title="Refresh this account">
+                      <button class="xs ghost" data-refresh-acc="${esc(acc.id)}" ${isBusy ? 'disabled' : ''} title="${esc(acc.updatedAt ? `Updated ${fmtAgo(acc.updatedAt)} · click to refresh` : 'Refresh')}">
                         <span class="${isBusy ? 'spin' : ''}">↻</span>
                       </button>
                     </div>
                   `
               }
             </div>
-
-            ${
-              metaParts.length > 0
-                ? `<div class="mono muted" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(metaParts.join(' · '))}</div>`
-                : ''
-            }
 
             ${acc.loginSession ? renderLoginBox(acc) : ''}
 
@@ -859,32 +903,19 @@
                 : ''
             }
 
-            ${acc.extraInfo ? `<div class="mono muted">${esc(acc.extraInfo)}</div>` : ''}
+            ${acc.extraInfo ? `<div class="mono muted" style="font-size:10.5px;">${esc(acc.extraInfo)}</div>` : ''}
             ${acc.error && !acc.loginSession ? `<div class="callout ${acc.status === 'needs_reauth' ? 'warn' : 'danger'}" style="padding:6px 8px;">${esc(acc.error)}</div>` : ''}
 
-            <div class="row between" style="gap:6px; margin-top:2px;">
-              <span class="muted" style="font-size:10.5px;">${acc.updatedAt ? `Updated ${fmtAgo(acc.updatedAt)}` : ''}</span>
-              <div class="row" style="gap:5px;">
-                ${
-                  isConfirmRemove
-                    ? `
-                      <button class="xs danger" data-confirm-remove="${esc(acc.id)}" ${isBusy ? 'disabled' : ''}>Confirm Remove</button>
-                      <button class="xs ghost" data-cancel-remove="1">Cancel</button>
-                    `
-                    : acc.status === 'signed_out' || acc.status === 'needs_reauth'
-                      ? `
-                        <button class="xs primary" data-start-login="${esc(acc.id)}" ${isBusy || acc.status === 'cli_missing' ? 'disabled' : ''}>Sign In</button>
-                        <button class="xs" data-seed-host="${esc(acc.id)}" ${isBusy || acc.status === 'cli_missing' ? 'disabled' : ''} title="Copy existing host CLI login into this isolated profile">Copy Host Login</button>
-                        <button class="xs ghost danger" data-arm-remove="${esc(acc.id)}" title="Remove account slot">✕</button>
-                      `
-                      : `
-                        <button class="xs ghost" data-start-login="${esc(acc.id)}" ${isBusy ? 'disabled' : ''}>Re-login</button>
-                        <button class="xs ghost" data-signout-acc="${esc(acc.id)}" ${isBusy ? 'disabled' : ''}>Sign Out</button>
-                        <button class="xs ghost danger" data-arm-remove="${esc(acc.id)}" title="Remove account slot">✕</button>
-                      `
-                }
-              </div>
-            </div>
+            ${
+              acc.status === 'signed_out' || acc.status === 'needs_reauth'
+                ? `
+                  <div class="row" style="gap:5px; justify-content:flex-end;">
+                    <button class="xs primary" data-start-login="${esc(acc.id)}" ${isBusy || acc.status === 'cli_missing' ? 'disabled' : ''}>Sign In</button>
+                    <button class="xs" data-seed-host="${esc(acc.id)}" ${isBusy || acc.status === 'cli_missing' ? 'disabled' : ''} title="Copy existing host CLI login into this isolated profile">Copy Host Login</button>
+                  </div>
+                `
+                : ''
+            }
           </div>
         `
       }
@@ -903,6 +934,74 @@
               </div>
             </div>
 
+            <div class="card stack" style="gap:4px;">
+              <div class="section-title" style="margin-bottom:2px;">Manage Accounts (${state.accounts.length})</div>
+              ${
+                state.accounts.length === 0
+                  ? `<div class="muted">No accounts yet. Add one below.</div>`
+                  : state.accounts
+                      .map((acc) => {
+                        const isBusy = busyAccountId === acc.id
+                        const isConfirmRemove = confirmRemoveId === acc.id
+                        const isEditing = editingAccountId === acc.id
+                        const meta = [acc.email, acc.orgName, acc.planType].filter(Boolean).join(' · ')
+                        return `
+                          <div class="settings-acc-row">
+                            <div class="row between nowrap" style="gap:8px;">
+                              <div class="row grow nowrap" style="gap:8px; overflow:hidden;">
+                                ${renderProviderLogo(acc.provider, true)}
+                                <div class="grow" style="min-width:0;">
+                                  ${
+                                    isEditing
+                                      ? `
+                                        <div class="row nowrap" style="gap:5px;">
+                                          <input type="text" class="inline-rename grow" id="inp-rename-${esc(acc.id)}" data-rename-input="${esc(acc.id)}" value="${esc(editLabelDraft)}" />
+                                          <button class="xs primary" data-save-rename="${esc(acc.id)}">Save</button>
+                                          <button class="xs ghost" data-cancel-rename="1">Cancel</button>
+                                        </div>
+                                      `
+                                      : `
+                                        <div class="row nowrap" style="gap:5px;">
+                                          <strong style="font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(acc.label)}</strong>
+                                          <span class="muted">${esc(providerLabel(acc.provider))}</span>
+                                        </div>
+                                        ${meta ? `<div class="mono muted" style="font-size:10.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(meta)}</div>` : ''}
+                                      `
+                                  }
+                                </div>
+                              </div>
+                              ${
+                                isEditing
+                                  ? ''
+                                  : `
+                                    <div class="row nowrap" style="gap:4px; flex-shrink:0;">
+                                      ${
+                                        isConfirmRemove
+                                          ? `
+                                            <button class="xs danger" data-confirm-remove="${esc(acc.id)}" ${isBusy ? 'disabled' : ''}>Confirm Remove</button>
+                                            <button class="xs ghost" data-cancel-remove="1">Cancel</button>
+                                          `
+                                          : `
+                                            <button class="xs ghost" data-start-rename="${esc(acc.id)}" data-current-label="${esc(acc.label)}" title="Rename">Rename</button>
+                                            <button class="xs ghost" data-start-login="${esc(acc.id)}" ${isBusy ? 'disabled' : ''}>${acc.status === 'signed_out' ? 'Sign In' : 'Re-login'}</button>
+                                            ${acc.status !== 'signed_out' ? `<button class="xs ghost" data-signout-acc="${esc(acc.id)}" ${isBusy ? 'disabled' : ''}>Sign Out</button>` : ''}
+                                            <button class="xs ghost danger" data-arm-remove="${esc(acc.id)}" title="Remove account">✕</button>
+                                          `
+                                      }
+                                    </div>
+                                  `
+                              }
+                            </div>
+                            ${acc.loginSession ? renderLoginBox(acc) : ''}
+                          </div>
+                        `
+                      })
+                      .join('')
+              }
+            </div>
+
+            ${renderAddAccountCard()}
+
             <div class="card stack" style="gap:8px;">
               <div class="section-title">Server Connection</div>
               <label class="field">
@@ -918,8 +1017,6 @@
                 ${isRemote ? `<button class="sm ghost" id="btn-disconnect-remote">Use Local</button>` : ''}
               </div>
             </div>
-
-            ${renderAddAccountCard()}
           </div>
         `
       }
