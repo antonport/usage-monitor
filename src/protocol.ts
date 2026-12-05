@@ -57,9 +57,14 @@ declare module 'orca' {
       input: { ids: string[] }
       output: UsageMonitorSnapshot
     }
-    /** Connect or disconnect the panel from a remote headless Usage Monitor server (e.g. orca://orca.torq.run). */
+    /** Connect or disconnect the panel from a remote headless Usage Monitor server (e.g. orca://my-dev-box). */
     'usageMonitor.setRemote': {
       input: { url: string; token?: string }
+      output: UsageMonitorSnapshot
+    }
+    /** Persist panel display preferences (e.g. showing third-party Claude/GPT buckets on Gemini cards). */
+    'usageMonitor.setDisplayPrefs': {
+      input: { showGeminiThirdParty: boolean }
       output: UsageMonitorSnapshot
     }
     /** Check GitHub for a newer plugin commit. */

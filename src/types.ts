@@ -65,4 +65,5 @@ export type UsageMonitorSnapshot = {
   remoteUrl?: string
   remoteConnected?: boolean
   remoteError?: string | null
+  showGeminiThirdParty?: boolean
 }

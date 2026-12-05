@@ -1,38 +1,78 @@
-# Usage Monitor
+# Usage Monitor — Orca Plugin
 
-Usage Monitor is an Orca plugin that independently logs into multiple AI provider accounts — **2× Anthropic (Claude)**, **1× OpenAI Codex**, and **1× Google Gemini / Antigravity (`agy`)** by default, plus any extra slots you add — and displays all of their live quotas in one sidebar panel and status bar item.
+A clean, multi-account AI quota & burn-rate dashboard for [Orca](https://github.com/orca-so/orca) tracking **Anthropic (Claude)**, **OpenAI Codex**, and **Google Gemini / Antigravity (`agy`)** side by side.
 
-Modeled after `antonport/factory-dispatch` and `antonport/verify-monitor`, it runs locally on Orca desktop or connects to a headless Orca server (`orca://orca.torq.run`).
+![Usage Monitor dashboard](docs/screenshots/dashboard.png)
 
-## How each provider stays independent
+## Highlights
 
-Every account slot gets its own `chmod 700` isolated directory under `~/.orca/usage-monitor/profiles/<slot-id>/`:
+- **Independent multi-account logins** — Add, rename, reorder (drag & drop), or remove as many Claude, Codex, and Gemini accounts as you need. Every slot stores credentials in its own isolated `0600` profile directory (`~/.orca/usage-monitor/profiles/<id>/`), without touching your host CLI logins.
+- **Pacing-aware radial gauges** — 270° `gauge-ui`-style SVG instruments with live reset countdowns, local reset timestamps, and a dynamic inner critical zone starting at your current weekly target pace:
+  - **Green (`Burn · +X% spare`)** — you're under-burning the 7-day window and have paid tokens to spare before reset.
+  - **White** — tracking on pace with the week.
+  - **Red overshoot arc** — shows the exact slice you're burning ahead of target pace (and **`Limit hit`** when near exhaustion with hours still left).
+- **Zero-cost Claude OAuth refresh** — Automatically keeps Anthropic's 8-hour OAuth tokens refreshed via `claude -p --output-format json "/usage"` (zero inference turns, `$0` cost), with 5-minute caching, disk-backed fallback, and exponential `429` backoff.
+- **Gemini display toggle** — Shows Gemini usage cleanly by default, with an optional toggle in **⚙ Settings → Display** to include Antigravity's third-party Claude/GPT quota buckets.
+- **Local or headless remote server** — Run directly on your desktop, or connect to a remote Orca dev server (`orca://<env-name>`) over Orca's environment bridge.
+- **Status bar & 1-click updates** — Compact live summary in Orca's status bar with local reset times on hover, plus built-in update checks (`⬆`).
 
-- **Anthropic (Claude):** `CLAUDE_CONFIG_DIR=<dir>` → `claude auth login` (inline browser link + code paste) & `claude auth status` + OAuth usage API (`5-hour session`, `7-day weekly`, model-scoped limits, extra spend).
-- **OpenAI Codex:** `CODEX_HOME=<dir>` → `codex login --device-auth` (inline device code & link) & `codex app-server` JSON-RPC (`account/read` + `account/rateLimits/read`).
-- **Google Gemini / Antigravity (`agy`):** `HOME=<dir>` → interactive `agy` Google OAuth login (inline browser link + code paste) & `agy usage --json` (`Gemini Models` 5h & Weekly + `Claude and GPT models` 5h & Weekly).
+## Install in Orca
 
-## Orca desktop
-
-```sh
-orca plugin install antonport/usage-monitor@main
+```bash
+orca plugin install https://github.com/antonport/usage-monitor
 ```
 
-Approve the printed `--approve <fingerprint>` command, open the **Usage** panel (bar-chart icon), and optionally connect **⚙ Settings → Server Connection** to `orca://orca.torq.run`.
+Approve the plugin using the `--approve <fingerprint>` command printed by Orca, then open the **Usage** panel (bar-chart icon) in Orca.
 
-## Headless server (`orca.torq.run`)
+### Prerequisites
 
-```sh
-cd ~/usage-monitor-src
+Install whichever CLIs you want to monitor (you only need the ones for providers you add):
+
+| Provider | CLI | How quotas are read |
+| --- | --- | --- |
+| **Anthropic (Claude)** | `claude` | Isolated `CLAUDE_CONFIG_DIR` · `claude -p --output-format json "/usage"` (with OAuth fallback) |
+| **OpenAI Codex** | `codex` | Isolated `CODEX_HOME` · `codex app-server` `account/rateLimits/read` |
+| **Google Gemini / Antigravity** | `agy` | Isolated `HOME` · `agy usage --json` |
+
+## Settings & Account Management
+
+Open **⚙ Settings** to manage accounts, rename/re-login/sign-out/remove slots, add new accounts, toggle Gemini third-party buckets, or connect to a remote server.
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Usage Monitor settings" width="520" />
+</p>
+
+## Optional: Headless Remote Server
+
+If your CLIs live on a remote Linux dev box (such as an Orca remote environment), run the lightweight local-only HTTP API (`127.0.0.1:17701`) via `systemd --user`:
+
+```bash
+git clone https://github.com/antonport/usage-monitor.git
+cd usage-monitor
 npm ci
 npm run build
 ./deploy/install-on-server.sh
 ```
 
-| What | Value |
+Then in Orca desktop, open **⚙ Settings → Server Connection** and enter `orca://<your-env-name>` (no manual bearer token required for `orca://` environments).
+
+| Component | Path / Endpoint |
 | --- | --- |
-| Server clone | `~/usage-monitor-src` |
-| Installed runtime | `~/usage-monitor/deploy/dist` |
-| Profiles, config & token | `~/.orca/usage-monitor/` |
-| Systemd unit | `usage-monitor-api.service` (`127.0.0.1:17701`) |
-| Desktop plugin | `antonport.usage-monitor`, Server Connection `orca://orca.torq.run` |
+| Systemd unit | `~/.config/systemd/user/usage-monitor-api.service` |
+| Bind address | `http://127.0.0.1:17701` (loopback only, bearer-token protected) |
+| Profiles, config & cache | `~/.orca/usage-monitor/` (`0700` dir, `0600` files) |
+
+## Privacy & Security
+
+- All OAuth tokens, config, and cached snapshots stay strictly on your local machine (or your own remote host) under `~/.orca/usage-monitor/` with `0600` permissions.
+- The panel makes zero external network requests (all CSS, SVG icons, and gauges are inline).
+- No telemetry or third-party analytics.
+
+## Development
+
+```bash
+npm ci
+npm run build
+npm test
+orca plugin validate . --json
+```

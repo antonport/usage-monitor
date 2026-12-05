@@ -75,16 +75,22 @@ async function callRemoteApi<T>(
   return JSON.parse(text) as T
 }
 
+async function getShowGeminiThirdParty(orca: OrcaWorkerApi): Promise<boolean> {
+  return Boolean(await orca.settings.get('showGeminiThirdParty'))
+}
+
 function attachRemoteMeta(
   snap: UsageMonitorSnapshot,
-  remoteUrl: string
+  remoteUrl: string,
+  showGeminiThirdParty: boolean
 ): UsageMonitorSnapshot {
   return {
     ...snap,
     mode: 'remote',
     remoteUrl,
     remoteConnected: true,
-    remoteError: null
+    remoteError: null,
+    showGeminiThirdParty
   }
 }
 
@@ -92,7 +98,10 @@ async function fetchSnapshot(
   orca: OrcaWorkerApi,
   options?: { forceRefresh?: boolean; refreshAccountId?: string }
 ): Promise<UsageMonitorSnapshot> {
-  const remote = await getRemoteConfig(orca)
+  const [remote, showGeminiThirdParty] = await Promise.all([
+    getRemoteConfig(orca),
+    getShowGeminiThirdParty(orca)
+  ])
   if (remote) {
     try {
       const snap = options?.refreshAccountId
@@ -104,7 +113,7 @@ async function fetchSnapshot(
             'GET',
             options?.forceRefresh ? '/state?refresh=1' : '/state'
           )
-      return attachRemoteMeta(snap, remote.url)
+      return attachRemoteMeta(snap, remote.url, showGeminiThirdParty)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       return {
@@ -116,7 +125,8 @@ async function fetchSnapshot(
         mode: 'remote',
         remoteUrl: remote.url,
         remoteConnected: false,
-        remoteError: message
+        remoteError: message,
+        showGeminiThirdParty
       }
     }
   }
@@ -128,7 +138,8 @@ async function fetchSnapshot(
     mode: 'local',
     remoteUrl: '',
     remoteConnected: true,
-    remoteError: null
+    remoteError: null,
+    showGeminiThirdParty
   }
 }
 
@@ -220,11 +231,15 @@ export default function activate(orca: OrcaWorkerApi): void {
     remoteBody: Record<string, unknown>,
     localFn: () => Promise<UsageMonitorSnapshot>
   ): Promise<UsageMonitorSnapshot> => {
-    const remote = await getRemoteConfig(orca)
+    const [remote, showGeminiThirdParty] = await Promise.all([
+      getRemoteConfig(orca),
+      getShowGeminiThirdParty(orca)
+    ])
     if (remote) {
       const snap = attachRemoteMeta(
         await callRemoteApi<UsageMonitorSnapshot>(remote, 'POST', remotePath, remoteBody),
-        remote.url
+        remote.url,
+        showGeminiThirdParty
       )
       await syncStatusBar(orca, snap)
       orca.panels.post('usageMonitor.updated', snap)
@@ -339,6 +354,11 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
     await rescheduleTimer()
     return publish({ forceRefresh: true })
+  })
+
+  orca.panels.handle('usageMonitor.setDisplayPrefs', async ({ showGeminiThirdParty }) => {
+    await orca.settings.set('showGeminiThirdParty', Boolean(showGeminiThirdParty))
+    return publish({ forceRefresh: false })
   })
 
   orca.panels.handle('usageMonitor.checkUpdate', async () => checkForPluginUpdate())

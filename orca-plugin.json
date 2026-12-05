@@ -39,10 +39,10 @@
       {
         "key": "remoteUrl",
         "title": "Remote Usage Monitor server URL (optional)",
-        "description": "Connect this panel to a headless Usage Monitor server (e.g. orca://orca.torq.run). Leave blank to run locally.",
+        "description": "Connect this panel to a headless Usage Monitor server (e.g. orca://my-dev-box). Leave blank to run locally.",
         "type": "string",
         "default": "",
-        "placeholder": "orca://orca.torq.run"
+        "placeholder": "orca://my-dev-box"
       },
       {
         "key": "pollIntervalSec",
@@ -52,6 +52,13 @@
         "default": 300,
         "minimum": 60,
         "maximum": 3600
+      },
+      {
+        "key": "showGeminiThirdParty",
+        "title": "Show Claude & GPT buckets on Gemini",
+        "description": "When enabled, Gemini / Antigravity cards also display third-party Claude/GPT weekly and 5h quota gauges.",
+        "type": "boolean",
+        "default": false
       }
     ]
   },
