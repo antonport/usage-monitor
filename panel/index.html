@@ -172,11 +172,14 @@
       button.icon-btn.active { border-color: var(--accent); color: #60a5fa; background: rgba(59,130,246,0.14); }
 
       .meter {
-        height: 7px;
+        height: 6px;
         width: 100%;
         border-radius: 999px;
         background: rgba(255,255,255,0.08);
         overflow: hidden;
+      }
+      .meter.weekly {
+        height: 8px;
       }
       .meter-fill {
         height: 100%;
@@ -188,8 +191,182 @@
       .meter-fill.danger { background: var(--danger); }
 
       .bucket { display: flex; flex-direction: column; gap: 3px; }
-      .bucket-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+      .bucket-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
       .bucket-label { font-size: 11.5px; font-weight: 600; }
+      .bucket.weekly .bucket-label { font-size: 12px; font-weight: 700; color: var(--fg); }
+
+      .reset-overview {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 9px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .reset-overview-list {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .reset-overview-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 5px 8px;
+        border-radius: 7px;
+        background: var(--surface-2);
+        border: 1px solid transparent;
+      }
+      .reset-overview-row.urgent {
+        border-color: rgba(239, 68, 68, 0.35);
+        background: rgba(239, 68, 68, 0.08);
+      }
+      .reset-overview-row.warn {
+        border-color: rgba(245, 158, 11, 0.32);
+        background: rgba(245, 158, 11, 0.07);
+      }
+      .reset-overview-row.soonest:not(.urgent):not(.warn) {
+        border-color: rgba(59, 130, 246, 0.35);
+        background: rgba(59, 130, 246, 0.08);
+      }
+      .reset-overview-left {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .reset-overview-icon {
+        width: 14px;
+        height: 14px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .reset-overview-icon svg { width: 13px; height: 13px; display: block; }
+      .reset-overview-icon.claude { color: var(--claude-fg); }
+      .reset-overview-icon.codex { color: var(--codex-fg); }
+      .reset-overview-icon.gemini { color: var(--gemini-fg); }
+      .reset-overview-name {
+        font-size: 12px;
+        font-weight: 650;
+        color: var(--fg);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .reset-overview-sub {
+        font-size: 10.5px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .reset-overview-right {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        flex-shrink: 0;
+        text-align: right;
+      }
+      .reset-overview-when {
+        font-size: 11px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .reset-overview-countdown {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 13px;
+        font-weight: 750;
+        letter-spacing: -0.02em;
+        color: var(--fg);
+        white-space: nowrap;
+      }
+      .reset-overview-countdown.danger { color: var(--danger-fg); }
+      .reset-overview-countdown.warn { color: var(--warn-fg); }
+
+      .weekly-reset-banner {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px 10px;
+        border-radius: 7px;
+        background: rgba(255, 255, 255, 0.035);
+        border: 1px solid rgba(255, 255, 255, 0.11);
+      }
+      .weekly-reset-banner.danger {
+        background: rgba(239, 68, 68, 0.09);
+        border-color: rgba(239, 68, 68, 0.35);
+      }
+      .weekly-reset-banner.warn {
+        background: rgba(245, 158, 11, 0.08);
+        border-color: rgba(245, 158, 11, 0.32);
+      }
+      .weekly-reset-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .weekly-reset-row + .weekly-reset-row {
+        padding-top: 6px;
+        border-top: 1px solid var(--border);
+      }
+      .weekly-reset-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+      }
+      .weekly-reset-kicker {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .weekly-reset-date {
+        font-size: 12.5px;
+        font-weight: 650;
+        color: var(--fg);
+        white-space: nowrap;
+      }
+      .weekly-reset-timer {
+        display: flex;
+        align-items: baseline;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .weekly-reset-prefix {
+        font-size: 11px;
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .weekly-reset-value {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        line-height: 1.1;
+        color: var(--fg);
+      }
+      .weekly-reset-value.danger { color: var(--danger-fg); }
+      .weekly-reset-value.warn { color: var(--warn-fg); }
+      .reset-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 6px;
+        border-radius: 5px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid var(--border);
+        color: var(--fg);
+        font-size: 10.5px;
+        font-weight: 600;
+      }
 
       .login-box {
         background: var(--surface-2);
@@ -334,6 +511,70 @@
         const min = Math.floor(sec / 60)
         if (min < 60) return `${min}m ago`
         return `${Math.floor(min / 60)}h ago`
+      }
+
+      function fmtCountdownParts(resetsAt, now = Date.now()) {
+        if (!resetsAt || !Number.isFinite(resetsAt)) return null
+        const diff = resetsAt - now
+        if (diff <= 0) return { prefix: '', value: 'Resetting', compact: 'now' }
+        const totalMin = Math.floor(diff / 60000)
+        const days = Math.floor(totalMin / 1440)
+        const hours = Math.floor((totalMin % 1440) / 60)
+        const mins = totalMin % 60
+        let value
+        if (days > 0) value = hours > 0 ? `${days}d ${hours}h` : `${days}d`
+        else if (hours > 0) value = mins > 0 ? `${hours}h ${mins}m` : `${hours}h`
+        else value = `${Math.max(1, mins)}m`
+        return { prefix: 'in', value, compact: `in ${value}` }
+      }
+
+      function fmtResetDateTime(resetsAt, now = Date.now()) {
+        if (!resetsAt || !Number.isFinite(resetsAt)) return ''
+        const d = new Date(resetsAt)
+        const today = new Date(now)
+        const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
+        const startOfTarget = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+        const dayDiff = Math.round((startOfTarget - startOfToday) / 86400000)
+        const timeStr = new Intl.DateTimeFormat(undefined, {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).format(d)
+        if (dayDiff === 0) return `Today · ${timeStr}`
+        if (dayDiff === 1) return `Tomorrow · ${timeStr}`
+        const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(d)
+        const monthDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(d)
+        return `${weekday}, ${monthDay} · ${timeStr}`
+      }
+
+      function fmtResetShort(resetsAt, now = Date.now()) {
+        if (!resetsAt || !Number.isFinite(resetsAt)) return ''
+        const d = new Date(resetsAt)
+        const today = new Date(now)
+        const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
+        const startOfTarget = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+        const dayDiff = Math.round((startOfTarget - startOfToday) / 86400000)
+        const timeStr = new Intl.DateTimeFormat(undefined, {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).format(d)
+        if (dayDiff === 0) return `Today ${timeStr}`
+        if (dayDiff === 1) return `Tmrw ${timeStr}`
+        const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(d)
+        return `${weekday} ${timeStr}`
+      }
+
+      function weeklyBucketsFor(acc) {
+        if (!acc || acc.status !== 'ok' || !Array.isArray(acc.buckets)) return []
+        return acc.buckets.filter((b) => b.window === 'weekly' && b.resetsAt)
+      }
+
+      function shortBucketSubLabel(bucket) {
+        return String(bucket.label || '')
+          .replace(/\b7-Day\b/i, '')
+          .replace(/\bWeekly\b/i, '')
+          .trim()
       }
 
       function syncLoginPolling() {
@@ -550,18 +791,121 @@
         `
       }
 
+      function renderWeeklyResetOverview(accounts) {
+        const now = Date.now()
+        const items = []
+        for (const acc of accounts) {
+          const wbs = weeklyBucketsFor(acc)
+          for (const b of wbs) {
+            items.push({
+              acc,
+              bucket: b,
+              sub: wbs.length > 1 ? shortBucketSubLabel(b) : ''
+            })
+          }
+        }
+        if (items.length === 0) return ''
+        items.sort((a, b) => a.bucket.resetsAt - b.bucket.resetsAt)
+
+        return `
+          <div class="reset-overview">
+            <div class="row between">
+              <span class="section-title">Weekly Resets</span>
+              <span class="muted" style="font-size:10.5px;">Soonest first · local time</span>
+            </div>
+            <div class="reset-overview-list">
+              ${items
+                .map(({ acc, bucket, sub }, idx) => {
+                  const fc = fillClassFor(bucket.usedPercent)
+                  const cd = fmtCountdownParts(bucket.resetsAt, now)
+                  const rowCls =
+                    fc === 'danger'
+                      ? 'urgent'
+                      : fc === 'warn'
+                        ? 'warn'
+                        : idx === 0
+                          ? 'soonest'
+                          : ''
+                  const usedBadgeCls = fc === 'danger' ? 'danger' : fc === 'warn' ? 'warn' : ''
+                  return `
+                    <div class="reset-overview-row ${rowCls}">
+                      <div class="reset-overview-left">
+                        <span class="reset-overview-icon ${esc(acc.provider)}">${providerIcon(acc.provider)}</span>
+                        <span class="reset-overview-name">${esc(acc.label)}</span>
+                        ${sub ? `<span class="reset-overview-sub">${esc(sub)}</span>` : ''}
+                        <span class="badge ${usedBadgeCls}" style="font-size:10px; padding:0.5px 5px;">${bucket.usedPercent}%</span>
+                      </div>
+                      <div class="reset-overview-right">
+                        <span class="reset-overview-when">${esc(fmtResetShort(bucket.resetsAt, now))}</span>
+                        <span class="reset-overview-countdown ${fc}">${esc(cd ? cd.compact : bucket.resetLabel || '')}</span>
+                      </div>
+                    </div>
+                  `
+                })
+                .join('')}
+            </div>
+          </div>
+        `
+      }
+
+      function renderWeeklyResetBanner(acc) {
+        const wbs = weeklyBucketsFor(acc)
+        if (wbs.length === 0) return ''
+        const now = Date.now()
+        const maxWeeklyUsed = Math.max(...wbs.map((b) => b.usedPercent))
+        const bannerTone = fillClassFor(maxWeeklyUsed)
+
+        return `
+          <div class="weekly-reset-banner ${bannerTone}">
+            ${wbs
+              .map((b) => {
+                const fc = fillClassFor(b.usedPercent)
+                const cd = fmtCountdownParts(b.resetsAt, now)
+                const sub = wbs.length > 1 ? shortBucketSubLabel(b) : ''
+                const kicker = sub ? `${sub} Weekly Reset` : 'Weekly Reset'
+                return `
+                  <div class="weekly-reset-row">
+                    <div class="weekly-reset-meta">
+                      <span class="weekly-reset-kicker">${esc(kicker)}</span>
+                      <span class="weekly-reset-date">${esc(fmtResetDateTime(b.resetsAt, now))}</span>
+                    </div>
+                    <div class="weekly-reset-timer">
+                      ${cd && cd.prefix ? `<span class="weekly-reset-prefix">${esc(cd.prefix)}</span>` : ''}
+                      <span class="weekly-reset-value ${fc}">${esc(cd ? cd.value : b.resetLabel || '')}</span>
+                    </div>
+                  </div>
+                `
+              })
+              .join('')}
+          </div>
+        `
+      }
+
       function renderBucket(b) {
         const fc = fillClassFor(b.usedPercent)
+        const isWeekly = b.window === 'weekly'
+        const now = Date.now()
+        const cd = b.resetsAt ? fmtCountdownParts(b.resetsAt, now) : null
+        const resetText = b.resetsAt
+          ? `${fmtResetShort(b.resetsAt, now)} · ${cd ? cd.compact : b.resetLabel || ''}`
+          : b.resetLabel || ''
         return `
-          <div class="bucket">
+          <div class="bucket ${isWeekly ? 'weekly' : ''}">
             <div class="bucket-head">
               <span class="bucket-label">${esc(b.label)}</span>
               <span class="mono">
                 <strong style="color:${fc === 'danger' ? 'var(--danger-fg)' : fc === 'warn' ? 'var(--warn-fg)' : 'var(--fg)'};">${b.usedPercent}% used</strong>
-                <span class="muted"> · ${b.remainingPercent}% left${b.resetLabel ? ` · ${esc(b.resetLabel)}` : ''}</span>
+                <span class="muted"> · ${b.remainingPercent}% left</span>
+                ${
+                  resetText
+                    ? isWeekly && b.resetsAt
+                      ? ` <span class="reset-pill">↻ ${esc(fmtResetShort(b.resetsAt, now))}</span>`
+                      : `<span class="muted"> · ${esc(resetText)}</span>`
+                    : ''
+                }
               </span>
             </div>
-            <div class="meter">
+            <div class="meter ${isWeekly ? 'weekly' : ''}">
               <div class="meter-fill ${fc}" style="width:${Math.min(100, Math.max(0, b.usedPercent))}%;"></div>
             </div>
           </div>
@@ -627,6 +971,8 @@
             }
 
             ${acc.loginSession ? renderLoginBox(acc) : ''}
+
+            ${renderWeeklyResetBanner(acc)}
 
             ${
               acc.status === 'ok' && acc.buckets.length > 0
@@ -766,6 +1112,7 @@
               ? renderSettingsView()
               : `
                 ${addOpen ? renderAddAccountCard() : ''}
+                ${state.accounts.length > 0 ? renderWeeklyResetOverview(state.accounts) : ''}
                 ${
                   state.accounts.length > 0
                     ? `<div class="stack" id="accounts-list">${state.accounts.map(renderAccountCard).join('')}</div>`
@@ -1154,6 +1501,19 @@
       void req('usageMonitor.state', { refresh: false }, 60000)
       void checkUpdate()
       setInterval(() => void checkUpdate(), 6 * 60 * 60 * 1000)
+      setInterval(() => {
+        if (
+          state &&
+          !settingsOpen &&
+          !addOpen &&
+          !editingAccountId &&
+          !dragAccountId &&
+          !confirmRemoveId &&
+          !Object.values(codeDrafts).some((v) => v && v.length > 0)
+        ) {
+          render()
+        }
+      }, 30000)
     </script>
   </body>
 </html>

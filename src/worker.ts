@@ -132,14 +132,38 @@ async function fetchSnapshot(
   }
 }
 
+function formatLocalResetShort(resetsAt: number, now = Date.now()): string {
+  const d = new Date(resetsAt)
+  const today = new Date(now)
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
+  const startOfTarget = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const dayDiff = Math.round((startOfTarget - startOfToday) / 86_400_000)
+  const timeStr = new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(d)
+  if (dayDiff === 0) return `Today ${timeStr}`
+  if (dayDiff === 1) return `Tmrw ${timeStr}`
+  const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(d)
+  return `${weekday} ${timeStr}`
+}
+
 async function syncStatusBar(orca: OrcaWorkerApi, snap: UsageMonitorSnapshot): Promise<void> {
   if (!orca.host.has('statusBar.update')) return
   try {
+    const now = Date.now()
     const lines = [snap.statusText]
     for (const acc of snap.accounts) {
       if (acc.status === 'ok' && acc.buckets.length > 0) {
         const summary = acc.buckets
-          .map((b) => `${b.label}: ${b.usedPercent}% used${b.resetLabel ? ` (${b.resetLabel})` : ''}`)
+          .map((b) => {
+            const when =
+              b.window === 'weekly' && b.resetsAt
+                ? `resets ${formatLocalResetShort(b.resetsAt, now)}${b.resetLabel ? ` (${b.resetLabel})` : ''}`
+                : b.resetLabel
+            return `${b.label}: ${b.usedPercent}% used${when ? ` · ${when}` : ''}`
+          })
           .join(', ')
         lines.push(`${acc.label}${acc.email ? ` (${acc.email})` : ''} — ${summary}`)
       } else {
