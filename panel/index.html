@@ -837,9 +837,16 @@
         const endDeg = startDeg + sweepDeg
         const trackD = describeArc(cx, cy, r, startDeg, endDeg)
         const valD = clamped > 0 ? describeArc(cx, cy, r, startDeg, startDeg + (clamped / 100) * sweepDeg) : ''
-        const zoneD = describeArc(cx, cy, r - 8.5, startDeg + 0.8 * sweepDeg, endDeg)
+        const hasTarget = typeof elapsedPct === 'number' && Number.isFinite(elapsedPct)
+        const clampedElapsed = hasTarget ? Math.min(100, Math.max(0, elapsedPct)) : null
+        const zoneD = hasTarget
+          ? clampedElapsed > 0.5
+            ? describeArc(cx, cy, r - 7.6, startDeg, startDeg + (clampedElapsed / 100) * sweepDeg)
+            : ''
+          : describeArc(cx, cy, r - 8.5, startDeg + 0.8 * sweepDeg, endDeg)
         const stroke = gaugeStrokeColorForTone(tone)
-        const zoneStroke = gaugeZoneColorForTone(tone)
+        const zoneStroke = hasTarget ? 'rgba(56, 189, 248, 0.78)' : gaugeZoneColorForTone(tone)
+        const zoneWidth = hasTarget ? 2.8 : 2
 
         // Major & minor ticks (gauge-ui.dev style)
         let ticksSvg = ''
@@ -855,19 +862,25 @@
           }
         }
 
-        // Week-elapsed pacing marker notch on the outer arc
+        // Colored week-elapsed target marker connected to the inner target zone
         let paceMarkerSvg = ''
-        if (typeof elapsedPct === 'number' && Number.isFinite(elapsedPct)) {
-          const paceDeg = startDeg + (Math.min(100, Math.max(0, elapsedPct)) / 100) * sweepDeg
-          const mOut = polarPoint(cx, cy, r + 5.5, paceDeg)
-          const mIn = polarPoint(cx, cy, r - 5.5, paceDeg)
-          paceMarkerSvg = `<line x1="${mOut.x.toFixed(2)}" y1="${mOut.y.toFixed(2)}" x2="${mIn.x.toFixed(2)}" y2="${mIn.y.toFixed(2)}" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"><title>Week ${Math.round(elapsedPct)}% elapsed</title></line>`
+        if (hasTarget) {
+          const paceDeg = startDeg + (clampedElapsed / 100) * sweepDeg
+          const mOut = polarPoint(cx, cy, r + 5.8, paceDeg)
+          const mIn = polarPoint(cx, cy, r - 8.6, paceDeg)
+          paceMarkerSvg = `
+            <g>
+              <title>Target pace: ${Math.round(clampedElapsed)}% of week elapsed</title>
+              <line x1="${mOut.x.toFixed(2)}" y1="${mOut.y.toFixed(2)}" x2="${mIn.x.toFixed(2)}" y2="${mIn.y.toFixed(2)}" stroke="var(--surface)" stroke-width="4.6" stroke-linecap="round" />
+              <line x1="${mOut.x.toFixed(2)}" y1="${mOut.y.toFixed(2)}" x2="${mIn.x.toFixed(2)}" y2="${mIn.y.toFixed(2)}" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" />
+            </g>
+          `
         }
 
         return `
           <svg class="gauge-svg hero" viewBox="0 0 140 132" role="img" aria-label="${esc(label)}: ${Math.round(clamped)}% used">
             <path d="${trackD}" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="8.5" stroke-linecap="butt" />
-            <path d="${zoneD}" fill="none" stroke="${zoneStroke}" stroke-width="2" stroke-linecap="butt" />
+            ${zoneD ? `<path d="${zoneD}" fill="none" stroke="${zoneStroke}" stroke-width="${zoneWidth}" stroke-linecap="butt" />` : ''}
             ${valD ? `<path d="${valD}" fill="none" stroke="${stroke}" stroke-width="8.5" stroke-linecap="butt" />` : ''}
             ${ticksSvg}
             ${paceMarkerSvg}
