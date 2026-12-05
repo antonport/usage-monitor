@@ -897,7 +897,8 @@
             <path d="${trackD}" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="7.2" stroke-linecap="butt" />
             <path d="${zoneD}" fill="none" stroke="${zoneStroke}" stroke-width="2" stroke-linecap="butt" />
             ${valD ? `<path d="${valD}" fill="none" stroke="${stroke}" stroke-width="7.2" stroke-linecap="butt" />` : ''}
-            <text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="central" fill="${stroke}" font-size="19.5" font-weight="750" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="-0.5">${Math.round(clamped)}</text>
+            <text x="${cx}" y="${cy - 3}" text-anchor="middle" dominant-baseline="central" fill="${stroke}" font-size="18.5" font-weight="750" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="-0.5">${Math.round(clamped)}</text>
+            <text x="${cx}" y="${cy + 12}" text-anchor="middle" dominant-baseline="central" fill="var(--muted)" font-size="8.2" font-weight="550">%</text>
             <text x="${cx}" y="84" text-anchor="middle" dominant-baseline="central" fill="var(--muted)" font-size="8.8" font-weight="600">${esc(label)}</text>
           </svg>
         `
