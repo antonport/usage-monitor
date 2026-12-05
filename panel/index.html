@@ -136,6 +136,9 @@
       .acc-card.claude { border-left: 3px solid var(--claude); }
       .acc-card.codex { border-left: 3px solid var(--codex); }
       .acc-card.gemini { border-left: 3px solid var(--gemini); }
+      .acc-card.pace-ok { border-color: rgba(34, 197, 94, 0.32); }
+      .acc-card.pace-warn { border-color: rgba(245, 158, 11, 0.3); }
+      .acc-card.pace-danger { border-color: rgba(239, 68, 68, 0.34); }
       .acc-card.dragging { opacity: 0.45; }
       .acc-card.drag-over { border-color: var(--accent); background: rgba(59,130,246,0.06); }
 
@@ -238,6 +241,10 @@
         background: rgba(255, 255, 255, 0.03);
         border-color: rgba(255, 255, 255, 0.1);
       }
+      .gauge-cell.weekly.ok {
+        border-color: rgba(34, 197, 94, 0.36);
+        background: rgba(34, 197, 94, 0.06);
+      }
       .gauge-cell.weekly.danger {
         border-color: rgba(239, 68, 68, 0.34);
         background: rgba(239, 68, 68, 0.055);
@@ -285,8 +292,19 @@
         font-size: 13.5px;
         font-weight: 750;
       }
+      .gauge-reset-val.ok { color: var(--ok-fg); }
       .gauge-reset-val.danger { color: var(--danger-fg); }
       .gauge-reset-val.warn { color: var(--warn-fg); }
+      .pace-tag {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        padding: 1px 6px;
+        border-radius: 999px;
+      }
+      .pace-tag.ok { color: var(--ok-fg); background: var(--ok-bg); }
+      .pace-tag.warn { color: var(--warn-fg); background: var(--warn-bg); }
+      .pace-tag.danger { color: var(--danger-fg); background: var(--danger-bg); }
       .gauge-foot-sub {
         font-size: 10.5px;
         color: var(--muted);
@@ -704,19 +722,59 @@
         return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`
       }
 
-      function gaugeStrokeColor(pct) {
-        if (pct >= 90) return 'var(--danger-fg)'
-        if (pct >= 72) return 'var(--warn-fg)'
+      const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+      function computeWeeklyPace(bucket, now = Date.now()) {
+        const used = Math.min(100, Math.max(0, Number(bucket.usedPercent) || 0))
+        if (!bucket.resetsAt || !Number.isFinite(bucket.resetsAt)) {
+          const fallbackTone = used >= 90 ? 'danger' : used >= 72 ? 'warn' : ''
+          return { tone: fallbackTone, elapsedPct: null, sparePct: 0, tag: '' }
+        }
+        const timeLeftMs = Math.max(0, bucket.resetsAt - now)
+        const timeLeftHours = timeLeftMs / 3600000
+        const elapsedPct = Math.min(100, Math.max(0, ((WEEK_MS - timeLeftMs) / WEEK_MS) * 100))
+        const sparePct = Math.round(elapsedPct - used)
+
+        if (used >= 92 && timeLeftHours > 6) {
+          return { tone: 'danger', elapsedPct, sparePct, tag: 'Limit hit' }
+        }
+        if ((used >= 78 && timeLeftHours > 24) || (used >= 40 && used - elapsedPct >= 20)) {
+          return { tone: 'warn', elapsedPct, sparePct, tag: 'Fast pace' }
+        }
+        if ((sparePct >= 12 && used < 85) || (used < 55 && timeLeftHours <= 48)) {
+          const label = sparePct >= 8 ? `Burn · +${sparePct}% spare` : `Burn · ${Math.round(100 - used)}% left`
+          return { tone: 'ok', elapsedPct, sparePct, tag: label }
+        }
+        return { tone: '', elapsedPct, sparePct, tag: '' }
+      }
+
+      function visibleBucketsFor(acc) {
+        if (!acc || !Array.isArray(acc.buckets)) return []
+        let list = acc.buckets
+        if (acc.provider === 'gemini') {
+          const geminiOnly = list.filter(
+            (b) => !String(b.id || '').startsWith('3p-') && !/claude|gpt/i.test(`${b.label || ''} ${b.group || ''}`)
+          )
+          if (geminiOnly.length > 0) list = geminiOnly
+        }
+        return [...list].sort((a, b) => (a.window === 'weekly' ? 0 : 1) - (b.window === 'weekly' ? 0 : 1))
+      }
+
+      function gaugeStrokeColorForTone(tone) {
+        if (tone === 'danger') return 'var(--danger-fg)'
+        if (tone === 'warn') return 'var(--warn-fg)'
+        if (tone === 'ok') return 'var(--ok-fg)'
         return '#f3f4f6'
       }
 
-      function gaugeZoneColor(pct) {
-        if (pct >= 90) return 'rgba(248, 113, 113, 0.7)'
-        if (pct >= 72) return 'rgba(251, 191, 36, 0.65)'
+      function gaugeZoneColorForTone(tone) {
+        if (tone === 'danger') return 'rgba(248, 113, 113, 0.7)'
+        if (tone === 'warn') return 'rgba(251, 191, 36, 0.65)'
+        if (tone === 'ok') return 'rgba(74, 222, 128, 0.48)'
         return 'rgba(255, 255, 255, 0.28)'
       }
 
-      function renderHeroGaugeSvg(pct, label, sublabel) {
+      function renderHeroGaugeSvg(pct, label, sublabel, tone, elapsedPct = null) {
         const clamped = Math.min(100, Math.max(0, Number(pct) || 0))
         const cx = 70
         const cy = 67
@@ -727,8 +785,8 @@
         const trackD = describeArc(cx, cy, r, startDeg, endDeg)
         const valD = clamped > 0 ? describeArc(cx, cy, r, startDeg, startDeg + (clamped / 100) * sweepDeg) : ''
         const zoneD = describeArc(cx, cy, r - 8.5, startDeg + 0.8 * sweepDeg, endDeg)
-        const stroke = gaugeStrokeColor(clamped)
-        const zoneStroke = gaugeZoneColor(clamped)
+        const stroke = gaugeStrokeColorForTone(tone)
+        const zoneStroke = gaugeZoneColorForTone(tone)
 
         // Major & minor ticks (gauge-ui.dev style)
         let ticksSvg = ''
@@ -744,12 +802,22 @@
           }
         }
 
+        // Week-elapsed pacing marker notch on the outer arc
+        let paceMarkerSvg = ''
+        if (typeof elapsedPct === 'number' && Number.isFinite(elapsedPct)) {
+          const paceDeg = startDeg + (Math.min(100, Math.max(0, elapsedPct)) / 100) * sweepDeg
+          const mOut = polarPoint(cx, cy, r + 5.5, paceDeg)
+          const mIn = polarPoint(cx, cy, r - 5.5, paceDeg)
+          paceMarkerSvg = `<line x1="${mOut.x.toFixed(2)}" y1="${mOut.y.toFixed(2)}" x2="${mIn.x.toFixed(2)}" y2="${mIn.y.toFixed(2)}" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"><title>Week ${Math.round(elapsedPct)}% elapsed</title></line>`
+        }
+
         return `
           <svg class="gauge-svg hero" viewBox="0 0 140 132" role="img" aria-label="${esc(label)}: ${Math.round(clamped)}% used">
             <path d="${trackD}" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="8.5" stroke-linecap="butt" />
             <path d="${zoneD}" fill="none" stroke="${zoneStroke}" stroke-width="2" stroke-linecap="butt" />
             ${valD ? `<path d="${valD}" fill="none" stroke="${stroke}" stroke-width="8.5" stroke-linecap="butt" />` : ''}
             ${ticksSvg}
+            ${paceMarkerSvg}
             <text x="${cx}" y="${cy - 1}" text-anchor="middle" dominant-baseline="central" fill="${stroke}" font-size="22" font-weight="800" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="-0.6">${Math.round(clamped)}</text>
             <text x="${cx}" y="${cy + 14.5}" text-anchor="middle" dominant-baseline="central" fill="var(--muted)" font-size="8.5" font-weight="550">${esc(sublabel)}</text>
             <text x="${cx}" y="121" text-anchor="middle" dominant-baseline="central" fill="var(--fg)" font-size="9.5" font-weight="650">${esc(label)}</text>
@@ -757,7 +825,7 @@
         `
       }
 
-      function renderCompactGaugeSvg(pct, label) {
+      function renderCompactGaugeSvg(pct, label, tone) {
         const clamped = Math.min(100, Math.max(0, Number(pct) || 0))
         const cx = 50
         const cy = 48
@@ -768,8 +836,8 @@
         const trackD = describeArc(cx, cy, r, startDeg, endDeg)
         const valD = clamped > 0 ? describeArc(cx, cy, r, startDeg, startDeg + (clamped / 100) * sweepDeg) : ''
         const zoneD = describeArc(cx, cy, r - 7.2, startDeg + 0.8 * sweepDeg, endDeg)
-        const stroke = gaugeStrokeColor(clamped)
-        const zoneStroke = gaugeZoneColor(clamped)
+        const stroke = gaugeStrokeColorForTone(tone)
+        const zoneStroke = gaugeZoneColorForTone(tone)
 
         return `
           <svg class="gauge-svg compact" viewBox="0 0 100 94" role="img" aria-label="${esc(label)}: ${Math.round(clamped)}% used">
@@ -792,15 +860,18 @@
       }
 
       function renderBucket(b) {
-        const fc = fillClassFor(b.usedPercent)
         const isWeekly = b.window === 'weekly'
         const now = Date.now()
         const cd = b.resetsAt ? fmtCountdownParts(b.resetsAt, now) : null
         const shortLabel = b.label
           .replace(/^5-Hour Session$/i, '5h')
+          .replace(/^Gemini 5h$/i, '5h')
           .replace(/^7-Day Weekly$/i, 'Weekly')
+          .replace(/^Gemini Weekly$/i, 'Weekly')
 
         if (isWeekly) {
+          const pace = computeWeeklyPace(b, now)
+          const fc = pace.tone
           const heroHtml = cd
             ? cd.prefix
               ? `<div class="gauge-reset-hero"><span class="gauge-reset-prefix">Resets in</span><span class="gauge-reset-val ${fc}">${esc(cd.value)}</span></div>`
@@ -809,17 +880,23 @@
               ? `<div class="gauge-reset-hero"><span class="gauge-reset-val ${fc}">${esc(b.resetLabel)}</span></div>`
               : ''
           const subLine = b.resetsAt ? fmtResetDateTime(b.resetsAt, now) : ''
+          const paceTip =
+            pace.elapsedPct !== null
+              ? `Week ${Math.round(pace.elapsedPct)}% elapsed · ${b.usedPercent}% used`
+              : ''
           return `
-            <div class="gauge-cell weekly ${fc}">
-              ${renderHeroGaugeSvg(b.usedPercent, shortLabel, '%')}
+            <div class="gauge-cell weekly ${fc}" title="${esc(paceTip)}">
+              ${renderHeroGaugeSvg(b.usedPercent, shortLabel, '%', fc, pace.elapsedPct)}
               <div class="gauge-foot">
                 ${heroHtml}
                 ${subLine ? `<span class="gauge-foot-sub">${esc(subLine)}</span>` : ''}
+                ${pace.tag ? `<span class="pace-tag ${fc}">${esc(pace.tag)}</span>` : ''}
               </div>
             </div>
           `
         }
 
+        const fc = fillClassFor(b.usedPercent)
         const compactResetHtml = cd
           ? cd.prefix
             ? `<div class="gauge-reset-hero"><span class="gauge-reset-prefix">↻</span><span class="gauge-reset-val compact ${fc}">${esc(cd.value)}</span></div>`
@@ -831,7 +908,7 @@
 
         return `
           <div class="gauge-cell ${fc}">
-            ${renderCompactGaugeSvg(b.usedPercent, shortLabel)}
+            ${renderCompactGaugeSvg(b.usedPercent, shortLabel, fc)}
             <div class="gauge-foot">
               ${compactResetHtml}
               ${compactSub ? `<span class="gauge-foot-sub">${esc(compactSub)}</span>` : ''}
@@ -858,8 +935,13 @@
           .filter(Boolean)
           .join(' · ')
 
+        const visibleBuckets = visibleBucketsFor(acc)
+        const primaryWeekly = visibleBuckets.find((b) => b.window === 'weekly')
+        const cardPaceTone =
+          acc.status === 'ok' && primaryWeekly ? computeWeeklyPace(primaryWeekly).tone : ''
+
         return `
-          <div class="acc-card ${esc(acc.provider)}" draggable="${isEditing ? 'false' : 'true'}" data-acc-card="${esc(acc.id)}">
+          <div class="acc-card ${esc(acc.provider)} ${cardPaceTone ? `pace-${cardPaceTone}` : ''}" draggable="${isEditing ? 'false' : 'true'}" data-acc-card="${esc(acc.id)}">
             <div class="row between nowrap" style="gap:8px;">
               <div class="row grow nowrap" style="gap:8px; overflow:hidden;">
                 <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
@@ -895,11 +977,8 @@
             ${acc.loginSession ? renderLoginBox(acc) : ''}
 
             ${
-              acc.status === 'ok' && acc.buckets.length > 0
-                ? `<div class="gauge-grid">${[...acc.buckets]
-                    .sort((a, b) => (a.window === 'weekly' ? 0 : 1) - (b.window === 'weekly' ? 0 : 1))
-                    .map(renderBucket)
-                    .join('')}</div>`
+              acc.status === 'ok' && visibleBuckets.length > 0
+                ? `<div class="gauge-grid">${visibleBuckets.map(renderBucket).join('')}</div>`
                 : ''
             }
 
