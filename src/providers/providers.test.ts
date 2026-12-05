@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { parseClaudeCliUsageText, parseClaudeUsagePayload } from './claude'
+import { extractClaudeCliJsonResult, parseClaudeCliUsageText, parseClaudeUsagePayload } from './claude'
 import { parseCodexRateLimits } from './codex'
 import { parseAgyUsageJson } from './gemini'
 
@@ -55,6 +55,15 @@ describe('usage providers parsers', () => {
     assert.equal(parsed.buckets[0].resetLabel, 'in 40m')
     assert.equal(parsed.buckets[1].label, '7-Day Weekly')
     assert.equal(parsed.buckets[1].usedPercent, 98)
+  })
+
+  it('extracts nested JSON envelope from claude -p --output-format json /usage', () => {
+    const stdout =
+      '{"is_error":false,"usage":{"output_tokens_details":{"thinking_tokens":0}},"subagent_stats":{"spawned":0},"result":"Current session: 0% used\\nCurrent week (all models): 98% used · resets Dec 8, 7:59am (UTC)"}'
+    const extracted = extractClaudeCliJsonResult(stdout)
+    assert.ok(extracted)
+    assert.equal(extracted.is_error, false)
+    assert.match(extracted.result ?? '', /98% used/)
   })
 
   it('parses Codex app-server rateLimits with primary window, credits, and reset credits', () => {

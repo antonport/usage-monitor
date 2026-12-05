@@ -239,6 +239,32 @@ export function parseClaudeCliUsageText(
   }
 }
 
+export function extractClaudeCliJsonResult(stdout: string): {
+  is_error?: boolean
+  result?: string
+} | null {
+  const raw = stdout.trim()
+  if (!raw) return null
+  try {
+    const direct = JSON.parse(raw) as { is_error?: boolean; result?: string }
+    if (direct && typeof direct === 'object') return direct
+  } catch {
+    // fall back to scanning newline-delimited JSON lines from the end
+  }
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i]!
+    if (!line.startsWith('{')) continue
+    try {
+      const parsed = JSON.parse(line) as { is_error?: boolean; result?: string }
+      if (parsed && typeof parsed === 'object') return parsed
+    } catch {
+      // keep scanning
+    }
+  }
+  return null
+}
+
 async function runClaudeCliUsage(
   claudeBin: string,
   profileDir: string
@@ -259,14 +285,8 @@ async function runClaudeCliUsage(
         env: { ...process.env, CLAUDE_CONFIG_DIR: profileDir }
       }
     )
-    const raw = stdout.trim()
-    const start = raw.lastIndexOf('{"')
-    const end = raw.lastIndexOf('}')
-    if (start >= 0 && end > start) {
-      const parsed = JSON.parse(raw.slice(start, end + 1)) as {
-        is_error?: boolean
-        result?: string
-      }
+    const parsed = extractClaudeCliJsonResult(stdout)
+    if (parsed) {
       const text = typeof parsed.result === 'string' ? parsed.result : ''
       const rateLimited = /rate.?limit|429|too many requests/i.test(text)
       const authFailed = /not logged in|sign in|please log in|authentication|401|expired/i.test(text)
