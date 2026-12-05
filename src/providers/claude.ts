@@ -180,6 +180,154 @@ async function readClaudeAuthStatus(claudeBin: string, profileDir: string): Prom
   return null
 }
 
+export function parseClaudeCliUsageText(
+  text: string,
+  now = Date.now()
+): { buckets: UsageBucket[]; extraInfo: string | null } {
+  const buckets: UsageBucket[] = []
+  const extras: string[] = []
+  const currentYear = new Date(now).getUTCFullYear()
+
+  const parseResetText = (raw: string | undefined): { resetsAt: number | null; resetLabel: string | null } => {
+    if (!raw) return { resetsAt: null, resetLabel: null }
+    const cleaned = raw.trim()
+    // Match "Dec 5, 8:10pm (UTC)" or "Dec 10, 10pm (UTC)"
+    const m = /^([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*(?:\(([^)]+)\))?$/i.exec(cleaned)
+    if (m) {
+      const monthStr = m[1]
+      const day = Number(m[2])
+      let hour = Number(m[3]) % 12
+      const minute = m[4] ? Number(m[4]) : 0
+      if (m[5].toLowerCase() === 'pm') hour += 12
+      const tz = (m[6] || 'UTC').trim().toUpperCase()
+      if (tz === 'UTC' || tz === 'GMT') {
+        let candidate = Date.parse(`${monthStr} ${day}, ${currentYear} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00 UTC`)
+        if (Number.isFinite(candidate)) {
+          // Handle year rollover (e.g. Dec -> Jan)
+          if (candidate < now - 7 * 86_400_000) {
+            candidate = Date.parse(`${monthStr} ${day}, ${currentYear + 1} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00 UTC`)
+          }
+          if (Number.isFinite(candidate)) {
+            return { resetsAt: candidate, resetLabel: formatResetCountdown(candidate, now) }
+          }
+        }
+      }
+    }
+    return { resetsAt: null, resetLabel: cleaned }
+  }
+
+  for (const rawLine of text.split('\n')) {
+    const line = rawLine.trim()
+    if (!line) continue
+    // e.g. "Current session: 4% used · resets Dec 5, 8:10pm (UTC)"
+    // e.g. "Current week (all models): 98% used · resets Dec 8, 7:59am (UTC)"
+    // e.g. "Current week (Fable): 0% used · resets Dec 8, 8am (UTC)"
+    const m = /^([^:]+):\s*(\d+(?:\.\d+)?)%\s*used(?:\s*[·•-]\s*resets?\s+(.+))?$/i.exec(line)
+    if (!m) {
+      if (/extra usage|spend|credit/i.test(line)) {
+        extras.push(line)
+      }
+      continue
+    }
+    const rawLabel = m[1].trim()
+    const used = Math.max(0, Math.min(100, Math.round(Number(m[2]))))
+    const { resetsAt, resetLabel } = parseResetText(m[3])
+
+    if (/current session/i.test(rawLabel)) {
+      buckets.push({
+        id: 'claude-5h',
+        label: '5-Hour Session',
+        group: null,
+        window: '5h',
+        usedPercent: used,
+        remainingPercent: 100 - used,
+        resetsAt,
+        resetLabel
+      })
+    } else if (/current week\s*\(all models\)/i.test(rawLabel) || /^current week$/i.test(rawLabel)) {
+      buckets.push({
+        id: 'claude-weekly',
+        label: '7-Day Weekly',
+        group: null,
+        window: 'weekly',
+        usedPercent: used,
+        remainingPercent: 100 - used,
+        resetsAt,
+        resetLabel
+      })
+    } else {
+      const scoped = /current week\s*\(([^)]+)\)/i.exec(rawLabel)
+      const modelName = scoped ? scoped[1].trim() : rawLabel
+      if (used === 0) continue
+      buckets.push({
+        id: `claude-weekly-${modelName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        label: scoped ? `Weekly (${modelName})` : modelName,
+        group: modelName,
+        window: 'weekly',
+        usedPercent: used,
+        remainingPercent: 100 - used,
+        resetsAt,
+        resetLabel
+      })
+    }
+  }
+
+  return {
+    buckets,
+    extraInfo: extras.length > 0 ? extras.join(' · ') : null
+  }
+}
+
+async function runClaudeCliUsage(
+  claudeBin: string,
+  profileDir: string
+): Promise<{
+  ok: boolean
+  resultText: string | null
+  rateLimited: boolean
+  authFailed: boolean
+  error: string | null
+}> {
+  try {
+    const { stdout, stderr } = await execFileAsync(
+      claudeBin,
+      ['-p', '--output-format', 'json', '/usage'],
+      {
+        timeout: 20_000,
+        maxBuffer: 4 * 1024 * 1024,
+        env: { ...process.env, CLAUDE_CONFIG_DIR: profileDir }
+      }
+    )
+    const raw = stdout.trim()
+    const start = raw.lastIndexOf('{"')
+    const end = raw.lastIndexOf('}')
+    if (start >= 0 && end > start) {
+      const parsed = JSON.parse(raw.slice(start, end + 1)) as {
+        is_error?: boolean
+        result?: string
+      }
+      const text = typeof parsed.result === 'string' ? parsed.result : ''
+      const rateLimited = /rate.?limit|429|too many requests/i.test(text)
+      const authFailed = /not logged in|sign in|please log in|authentication|401|expired/i.test(text)
+      if (!parsed.is_error && text) {
+        return { ok: !rateLimited && !authFailed, resultText: text, rateLimited, authFailed, error: null }
+      }
+      return { ok: false, resultText: text || null, rateLimited, authFailed, error: text || stderr.trim() || null }
+    }
+    return { ok: false, resultText: null, rateLimited: false, authFailed: false, error: stderr.trim() || null }
+  } catch (err) {
+    const e = err as { stdout?: string; stderr?: string; message?: string }
+    const combined = `${e.stdout ?? ''} ${e.stderr ?? ''} ${e.message ?? ''}`
+    return {
+      ok: false,
+      resultText: null,
+      rateLimited: /rate.?limit|429/i.test(combined),
+      authFailed: /not logged in|sign in|authentication|401/i.test(combined),
+      error: combined.trim().slice(0, 220)
+    }
+  }
+}
+
 export async function fetchClaudeAccountUsage(
   slot: AccountSlotConfig,
   profileDir: string
@@ -208,7 +356,7 @@ export async function fetchClaudeAccountUsage(
   }
 
   const auth = await readClaudeAuthStatus(claudeBin, profileDir)
-  const token = await readClaudeAccessToken(profileDir)
+  let token = await readClaudeAccessToken(profileDir)
 
   if (!token && !auth?.loggedIn) {
     return {
@@ -223,6 +371,42 @@ export async function fetchClaudeAccountUsage(
   base.orgName = auth?.orgName ?? null
   base.planType = auth?.subscriptionType ?? null
 
+  // Primary path: `claude -p --output-format json "/usage"`
+  // Automatically refreshes expired 8h access tokens via Claude's own OAuth refresh token
+  // with zero inference cost (num_turns: 0) and returns official usage directly.
+  const cliRes = await runClaudeCliUsage(claudeBin, profileDir)
+  if (cliRes.ok && cliRes.resultText) {
+    const parsed = parseClaudeCliUsageText(cliRes.resultText)
+    if (parsed.buckets.length > 0) {
+      return {
+        ...base,
+        extraInfo: parsed.extraInfo,
+        status: 'ok',
+        buckets: parsed.buckets,
+        error: null
+      }
+    }
+  }
+  if (cliRes.rateLimited) {
+    return {
+      ...base,
+      status: 'error',
+      buckets: [],
+      rateLimitedUntil: Date.now() + 5 * 60_000,
+      error: 'Anthropic rate limit (HTTP 429) — backing off 5m.'
+    }
+  }
+  if (cliRes.authFailed) {
+    return {
+      ...base,
+      status: 'needs_reauth',
+      buckets: [],
+      error: 'Claude session expired. Click Sign In to re-authenticate.'
+    }
+  }
+
+  // Fallback: re-read (possibly just refreshed) OAuth token and query usage API directly
+  token = await readClaudeAccessToken(profileDir)
   if (!token) {
     return {
       ...base,

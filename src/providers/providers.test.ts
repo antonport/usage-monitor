@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { parseClaudeUsagePayload } from './claude'
+import { parseClaudeCliUsageText, parseClaudeUsagePayload } from './claude'
 import { parseCodexRateLimits } from './codex'
 import { parseAgyUsageJson } from './gemini'
 
@@ -35,6 +35,26 @@ describe('usage providers parsers', () => {
     assert.equal(parsed.buckets[1].usedPercent, 91)
     assert.equal(parsed.buckets[2].label, 'Weekly (Opus)')
     assert.equal(parsed.extraInfo, 'Extra usage: 12.50 / 50.00 EUR')
+  })
+
+  it('parses claude -p /usage text output with UTC reset timestamps', () => {
+    const now = Date.parse('2026-12-05T19:30:00Z')
+    const parsed = parseClaudeCliUsageText(
+      [
+        'You are currently using your subscription to power your Claude Code usage',
+        '',
+        'Current session: 4% used · resets Dec 5, 8:10pm (UTC)',
+        'Current week (all models): 98% used · resets Dec 8, 7:59am (UTC)',
+        'Current week (Fable): 0% used · resets Dec 8, 8am (UTC)'
+      ].join('\n'),
+      now
+    )
+    assert.equal(parsed.buckets.length, 2)
+    assert.equal(parsed.buckets[0].label, '5-Hour Session')
+    assert.equal(parsed.buckets[0].usedPercent, 4)
+    assert.equal(parsed.buckets[0].resetLabel, 'in 40m')
+    assert.equal(parsed.buckets[1].label, '7-Day Weekly')
+    assert.equal(parsed.buckets[1].usedPercent, 98)
   })
 
   it('parses Codex app-server rateLimits with primary window, credits, and reset credits', () => {
