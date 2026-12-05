@@ -550,6 +550,59 @@
         border: 1px solid rgba(255, 255, 255, 0.16);
       }
 
+      /* Main page minimal braille reset strip */
+      .braille-strip {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 9px 11px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+      }
+      @media (min-width: 720px) {
+        .braille-strip {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 14px;
+        }
+      }
+      .braille-col {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        cursor: pointer;
+        border-radius: 6px;
+        padding: 2px 3px;
+        transition: background 0.12s;
+      }
+      .braille-col:hover { background: rgba(255, 255, 255, 0.03); }
+      .braille-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .braille-prov {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11px;
+        font-weight: 650;
+        color: var(--fg);
+      }
+      .braille-prov svg { width: 12px; height: 12px; display: block; flex-shrink: 0; }
+      .braille-prov.claude svg { color: var(--claude-fg); }
+      .braille-prov.codex svg { color: var(--codex-fg); }
+      .braille-prov.gemini svg { color: var(--gemini-fg); }
+      .braille-meta {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 10px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .braille-svg { width: 100%; height: auto; display: block; overflow: visible; }
+
       .timeline-row {
         display: flex;
         flex-direction: column;
@@ -1701,6 +1754,105 @@
         `
       }
 
+      function renderBrailleStrip() {
+        if (!resetIntel || !resetIntel.providers) return ''
+        const providers = ['claude', 'codex', 'gemini'].filter((p) => resetIntel.providers[p])
+        if (providers.length === 0) return ''
+
+        const weeks = 26
+        const step = 8.6
+        const padX = 3
+        const padY = 3
+        const width = padX * 2 + (weeks - 1) * step + 4
+        const gridH = padY * 2 + 6 * step + 4
+        const height = gridH + 11
+
+        const now = new Date()
+        const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+        const endSunday = new Date(todayMidnight)
+        endSunday.setDate(endSunday.getDate() - endSunday.getDay())
+        const startDate = new Date(endSunday)
+        startDate.setDate(startDate.getDate() - (weeks - 1) * 7)
+
+        const monthFmt = new Intl.DateTimeFormat(undefined, { month: 'short' })
+        const tipDateFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+
+        const colsHtml = providers
+          .map((provider) => {
+            const info = resetIntel.providers[provider]
+            const color = providerAccentHex(provider)
+            const byDay = new Map()
+            for (const item of info.history || []) {
+              const ms = Date.parse(item.announcedAt)
+              if (!Number.isFinite(ms)) continue
+              const key = localDateKey(new Date(ms))
+              const prev = byDay.get(key)
+              if (!prev || (prev.resetType !== 'full' && item.resetType === 'full')) {
+                byDay.set(key, item)
+              }
+            }
+
+            let dotsSvg = ''
+            let monthsSvg = ''
+            let lastMonth = -1
+            let lastLabelCol = -4
+
+            for (let col = 0; col < weeks; col++) {
+              const colDate = new Date(startDate)
+              colDate.setDate(startDate.getDate() + col * 7)
+              const m = colDate.getMonth()
+              const cx = padX + 2 + col * step
+              if (m !== lastMonth && col - lastLabelCol >= 3) {
+                monthsSvg += `<text x="${cx.toFixed(1)}" y="${(gridH + 8).toFixed(1)}" fill="rgba(156,163,175,0.55)" font-size="6.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(monthFmt.format(colDate))}</text>`
+                lastLabelCol = col
+              }
+              lastMonth = m
+
+              for (let row = 0; row < 7; row++) {
+                const d = new Date(startDate)
+                d.setDate(startDate.getDate() + col * 7 + row)
+                if (d > todayMidnight) continue
+                const cy = padY + 2 + row * step
+                const entry = byDay.get(localDateKey(d))
+                if (!entry) {
+                  dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="1.15" fill="rgba(255,255,255,0.14)" />`
+                } else if (entry.resetType === 'banked') {
+                  dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.1" fill="none" stroke="${color}" stroke-width="1.25"><title>${esc(tipDateFmt.format(d))} · banked reset</title></circle>`
+                } else if (entry.resetType === 'partial') {
+                  dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="1.8" fill="${color}" fill-opacity="0.7"><title>${esc(tipDateFmt.format(d))} · partial reset</title></circle>`
+                } else {
+                  dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.25" fill="${color}"><title>${esc(tipDateFmt.format(d))} · full reset</title></circle>`
+                }
+              }
+            }
+
+            const metaRight =
+              info.daysSinceLast === 0
+                ? 'today'
+                : info.forecast
+                  ? `~${Math.round(info.forecast.claim * 100)}% ≤${info.forecast.days}d`
+                  : info.avgIntervalDays !== null
+                    ? `${info.daysSinceLast ?? '—'}d · avg ${info.avgIntervalDays}d`
+                    : `${info.totalResets} resets`
+
+            return `
+              <div class="braille-col" data-open-resets="${esc(provider)}" title="Open ${esc(providerLabel(provider))} reset history & prognosis">
+                <div class="braille-head">
+                  <span class="braille-prov ${esc(provider)}">${providerIcon(provider)}${esc(providerLabel(provider))}</span>
+                  <span class="braille-meta">${esc(metaRight)}</span>
+                </div>
+                <svg class="braille-svg" viewBox="0 0 ${width.toFixed(1)} ${height.toFixed(1)}" aria-label="${esc(providerLabel(provider))} 6-month reset braille graph">
+                  ${dotsSvg}
+                  ${monthsSvg}
+                </svg>
+              </div>
+            `
+          })
+          .join('')
+
+        return `<div class="braille-strip">${colsHtml}</div>`
+      }
+
       function renderSkeletonGauge(hero = true) {
         const cx = hero ? 70 : 50
         const cy = hero ? 67 : 48
@@ -1850,7 +2002,7 @@
                 ${addOpen ? renderAddAccountCard() : ''}
                 ${
                   state.accounts.length > 0
-                    ? `<div class="accounts-grid" id="accounts-list">${state.accounts.map(renderAccountCard).join('')}</div>`
+                    ? `<div class="accounts-grid" id="accounts-list">${state.accounts.map(renderAccountCard).join('')}</div>${renderBrailleStrip()}`
                     : `
                       <div class="empty">
                         <div style="font-weight:650;">No accounts configured</div>
