@@ -376,12 +376,65 @@
 
       @keyframes spin { to { transform: rotate(360deg); } }
       .spin { display: inline-block; animation: spin 0.9s linear infinite; }
+
+      /* Loading skeleton & top progress hairline */
+      .top-loader {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        overflow: hidden;
+        background: rgba(255, 255, 255, 0.05);
+        z-index: 50;
+        pointer-events: none;
+      }
+      .top-loader-bar {
+        width: 38%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(147, 197, 253, 0.85), transparent);
+        animation: loaderSlide 1.25s ease-in-out infinite;
+      }
+      @keyframes loaderSlide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(310%); }
+      }
+      .skel-block {
+        border-radius: 6px;
+        background: linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.04) 25%,
+          rgba(255, 255, 255, 0.095) 50%,
+          rgba(255, 255, 255, 0.04) 75%
+        );
+        background-size: 220% 100%;
+        animation: skelShimmer 1.5s ease-in-out infinite;
+      }
+      @keyframes skelShimmer {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+      }
+      .skel-arc {
+        stroke-dasharray: 56 260;
+        animation: skelArcSweep 1.6s ease-in-out infinite;
+      }
+      @keyframes skelArcSweep {
+        0% { stroke-dashoffset: 56; opacity: 0.25; }
+        50% { stroke-dashoffset: -120; opacity: 0.7; }
+        100% { stroke-dashoffset: -260; opacity: 0.25; }
+      }
+      .dot.pulse { animation: dotPulse 1.5s ease-in-out infinite; }
+      @keyframes dotPulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.35; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .top-loader-bar, .skel-block, .skel-arc, .dot.pulse, .spin { animation: none; }
+      }
     </style>
   </head>
   <body>
-    <div id="app" class="stack">
-      <div class="muted">Loading Usage Monitor…</div>
-    </div>
+    <div id="app" class="stack"></div>
 
     <script>
       const app = document.getElementById('app')
@@ -1100,11 +1153,87 @@
         `
       }
 
+      function renderSkeletonGauge(hero = true) {
+        const cx = hero ? 70 : 50
+        const cy = hero ? 67 : 48
+        const r = hero ? 55 : 38
+        const sw = hero ? 8.5 : 7.2
+        const vb = hero ? '0 0 140 132' : '0 0 100 94'
+        const cls = hero ? 'hero' : 'compact'
+        const trackD = describeArc(cx, cy, r, 135, 405)
+        return `
+          <svg class="gauge-svg ${cls}" viewBox="${vb}" aria-hidden="true">
+            <path d="${trackD}" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="${sw}" stroke-linecap="butt" />
+            <path class="skel-arc" d="${trackD}" fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="${sw}" stroke-linecap="butt" />
+          </svg>
+        `
+      }
+
+      function renderLoadingScreen() {
+        const cards = [0, 1, 2, 3]
+          .map(
+            (i) => `
+              <div class="acc-card" style="border-left: 3px solid rgba(255,255,255,0.12);">
+                <div class="row between nowrap" style="gap:8px;">
+                  <div class="row grow nowrap" style="gap:8px;">
+                    <div class="skel-block" style="width:34px; height:34px; border-radius:9px; flex-shrink:0;"></div>
+                    <div class="skel-block" style="width:${i % 2 === 0 ? 78 : 62}px; height:15px;"></div>
+                  </div>
+                  <div class="skel-block" style="width:20px; height:20px; border-radius:6px;"></div>
+                </div>
+                <div class="gauge-grid">
+                  <div class="gauge-cell weekly">
+                    ${renderSkeletonGauge(true)}
+                    <div class="gauge-foot" style="gap:5px; margin-top:2px;">
+                      <div class="skel-block" style="width:92px; height:16px;"></div>
+                      <div class="skel-block" style="width:74px; height:10px;"></div>
+                    </div>
+                  </div>
+                  <div class="gauge-cell">
+                    ${renderSkeletonGauge(false)}
+                    <div class="gauge-foot" style="gap:4px; margin-top:2px;">
+                      <div class="skel-block" style="width:52px; height:12px;"></div>
+                      <div class="skel-block" style="width:36px; height:9px;"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `
+          )
+          .join('')
+
+        return `
+          <div class="top-loader"><div class="top-loader-bar"></div></div>
+          <div class="header">
+            <div class="row" style="gap:6px;">
+              <button class="icon-btn" disabled>⚙</button>
+              <h1 class="title">Usage</h1>
+              <span class="badge"><span class="dot pulse"></span>Connecting…</span>
+            </div>
+            <div class="row" style="gap:6px;">
+              <div class="skel-block" style="width:54px; height:24px;"></div>
+              <div class="skel-block" style="width:26px; height:26px;"></div>
+            </div>
+          </div>
+          ${
+            actionError
+              ? `
+                <div class="callout danger row between">
+                  <span><strong>Error:</strong> ${esc(actionError)}</span>
+                  <button class="xs" id="btn-retry-initial">Retry</button>
+                </div>
+              `
+              : ''
+          }
+          <div class="accounts-grid">${cards}</div>
+        `
+      }
+
       function render() {
         if (!state) {
-          app.innerHTML = `<div class="muted">Loading Usage Monitor…</div>${
-            actionError ? `<div class="callout danger">${esc(actionError)}</div>` : ''
-          }`
+          app.innerHTML = renderLoadingScreen()
+          const retry = document.getElementById('btn-retry-initial')
+          if (retry) retry.addEventListener('click', () => void req('usageMonitor.state', { refresh: false }, 60000))
           return
         }
 
@@ -1112,6 +1241,7 @@
         const hostLabel = isRemote ? state.remoteUrl.replace(/^orca:\/\//, '') : 'Local'
 
         app.innerHTML = `
+          ${busy || busyAccountId ? `<div class="top-loader"><div class="top-loader-bar"></div></div>` : ''}
           <div class="header">
             <div class="row" style="gap:6px;">
               <button class="icon-btn ${settingsOpen ? 'active' : ''}" id="btn-settings" title="Settings (Server Connection, CLI Status)">⚙</button>
@@ -1552,6 +1682,7 @@
         }
       })
 
+      render()
       void req('usageMonitor.state', { refresh: false }, 60000)
       void checkUpdate()
       setInterval(() => void checkUpdate(), 6 * 60 * 60 * 1000)
