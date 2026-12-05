@@ -836,17 +836,27 @@
         const sweepDeg = 270
         const endDeg = startDeg + sweepDeg
         const trackD = describeArc(cx, cy, r, startDeg, endDeg)
-        const valD = clamped > 0 ? describeArc(cx, cy, r, startDeg, startDeg + (clamped / 100) * sweepDeg) : ''
         const hasTarget = typeof elapsedPct === 'number' && Number.isFinite(elapsedPct)
         const clampedElapsed = hasTarget ? Math.min(100, Math.max(0, elapsedPct)) : null
+        const targetDeg = hasTarget ? startDeg + (clampedElapsed / 100) * sweepDeg : endDeg
+        const valueDeg = startDeg + (clamped / 100) * sweepDeg
+
+        // Inner critical area: from weekly target -> 100% (classic subtle GaugeZones styling)
         const zoneD = hasTarget
-          ? clampedElapsed > 0.5
-            ? describeArc(cx, cy, r - 7.6, startDeg, startDeg + (clampedElapsed / 100) * sweepDeg)
+          ? clampedElapsed < 99.5
+            ? describeArc(cx, cy, r - 8.5, targetDeg, endDeg)
             : ''
           : describeArc(cx, cy, r - 8.5, startDeg + 0.8 * sweepDeg, endDeg)
+
         const stroke = gaugeStrokeColorForTone(tone)
-        const zoneStroke = hasTarget ? 'rgba(56, 189, 248, 0.78)' : gaugeZoneColorForTone(tone)
-        const zoneWidth = hasTarget ? 2.8 : 2
+        const isOverTarget = hasTarget && clamped > clampedElapsed
+        const zoneStroke = isOverTarget ? 'rgba(248, 113, 113, 0.55)' : 'rgba(255, 255, 255, 0.26)'
+
+        // Split main arc: base portion (0 -> min(used, target)) + red overshoot portion (target -> used)
+        const baseEndDeg = hasTarget ? Math.min(valueDeg, targetDeg) : valueDeg
+        const baseValD = baseEndDeg > startDeg + 0.1 ? describeArc(cx, cy, r, startDeg, baseEndDeg) : ''
+        const overValD = isOverTarget ? describeArc(cx, cy, r, targetDeg, valueDeg) : ''
+        const baseArcColor = tone === 'ok' ? 'var(--ok-fg)' : '#f3f4f6'
 
         // Major & minor ticks (gauge-ui.dev style)
         let ticksSvg = ''
@@ -862,17 +872,21 @@
           }
         }
 
-        // Colored week-elapsed target marker connected to the inner target zone
+        // Colored weekly target boundary marker
         let paceMarkerSvg = ''
         if (hasTarget) {
-          const paceDeg = startDeg + (clampedElapsed / 100) * sweepDeg
-          const mOut = polarPoint(cx, cy, r + 5.8, paceDeg)
-          const mIn = polarPoint(cx, cy, r - 8.6, paceDeg)
+          const mOut = polarPoint(cx, cy, r + 5.5, targetDeg)
+          const mIn = polarPoint(cx, cy, r - 6.5, targetDeg)
+          const overPts = Math.round(clamped - clampedElapsed)
+          const tip =
+            overPts > 0
+              ? `Target pace: ${Math.round(clampedElapsed)}% (${overPts}% over target)`
+              : `Target pace: ${Math.round(clampedElapsed)}% (${Math.abs(overPts)}% spare)`
           paceMarkerSvg = `
             <g>
-              <title>Target pace: ${Math.round(clampedElapsed)}% of week elapsed</title>
-              <line x1="${mOut.x.toFixed(2)}" y1="${mOut.y.toFixed(2)}" x2="${mIn.x.toFixed(2)}" y2="${mIn.y.toFixed(2)}" stroke="var(--surface)" stroke-width="4.6" stroke-linecap="round" />
-              <line x1="${mOut.x.toFixed(2)}" y1="${mOut.y.toFixed(2)}" x2="${mIn.x.toFixed(2)}" y2="${mIn.y.toFixed(2)}" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" />
+              <title>${tip}</title>
+              <line x1="${mOut.x.toFixed(2)}" y1="${mOut.y.toFixed(2)}" x2="${mIn.x.toFixed(2)}" y2="${mIn.y.toFixed(2)}" stroke="var(--surface)" stroke-width="4.4" stroke-linecap="round" />
+              <line x1="${mOut.x.toFixed(2)}" y1="${mOut.y.toFixed(2)}" x2="${mIn.x.toFixed(2)}" y2="${mIn.y.toFixed(2)}" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" />
             </g>
           `
         }
@@ -880,8 +894,9 @@
         return `
           <svg class="gauge-svg hero" viewBox="0 0 140 132" role="img" aria-label="${esc(label)}: ${Math.round(clamped)}% used">
             <path d="${trackD}" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="8.5" stroke-linecap="butt" />
-            ${zoneD ? `<path d="${zoneD}" fill="none" stroke="${zoneStroke}" stroke-width="${zoneWidth}" stroke-linecap="butt" />` : ''}
-            ${valD ? `<path d="${valD}" fill="none" stroke="${stroke}" stroke-width="8.5" stroke-linecap="butt" />` : ''}
+            ${zoneD ? `<path d="${zoneD}" fill="none" stroke="${zoneStroke}" stroke-width="2" stroke-linecap="butt" />` : ''}
+            ${baseValD ? `<path d="${baseValD}" fill="none" stroke="${baseArcColor}" stroke-width="8.5" stroke-linecap="butt" />` : ''}
+            ${overValD ? `<path d="${overValD}" fill="none" stroke="var(--danger-fg)" stroke-width="8.5" stroke-linecap="butt" />` : ''}
             ${ticksSvg}
             ${paceMarkerSvg}
             <text x="${cx}" y="${cy - 1}" text-anchor="middle" dominant-baseline="central" fill="${stroke}" font-size="22" font-weight="800" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="-0.6">${Math.round(clamped)}</text>
