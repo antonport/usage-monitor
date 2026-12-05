@@ -30,7 +30,7 @@ Install whichever CLIs you want to monitor (you only need the ones for providers
 
 | Provider | CLI | How quotas are read |
 | --- | --- | --- |
-| **Anthropic (Claude)** | `claude` | Isolated `CLAUDE_CONFIG_DIR` · `claude -p --output-format json "/usage"` (with OAuth fallback) |
+| **Anthropic (Claude)** | `claude` | Isolated `CLAUDE_CONFIG_DIR` · `claude -p --output-format json "/usage"` |
 | **OpenAI Codex** | `codex` | Isolated `CODEX_HOME` · `codex app-server` `account/rateLimits/read` |
 | **Google Gemini / Antigravity** | `agy` | Isolated `HOME` · `agy usage --json` |
 
@@ -64,9 +64,20 @@ Then in Orca desktop, open **⚙ Settings → Server Connection** and enter `orc
 
 ## Privacy & Security
 
-- All OAuth tokens, config, and cached snapshots stay strictly on your local machine (or your own remote host) under `~/.orca/usage-monitor/` with `0600` permissions.
-- The panel makes zero external network requests (all CSS, SVG icons, and gauges are inline).
-- No telemetry or third-party analytics.
+- All credentials, config, and cached snapshots stay strictly on your local machine (or your own remote host) under `~/.orca/usage-monitor/` with `0700`/`0600` permissions. The plugin author never receives, transmits, or has access to your tokens or usage data.
+- The panel makes zero external network requests (all CSS, SVG icons, and gauges are inline) and collects no telemetry or analytics.
+- When running the optional headless server (`usage-monitor-api.service`), keep it bound strictly to loopback (`127.0.0.1:17701`) and connect via Orca's authenticated `orca://` bridge or a private SSH/VPN tunnel — **never expose the API port directly to the public internet**.
+
+## Disclaimer, Acceptable Use & Trademarks
+
+- **No affiliation:** Usage Monitor is an independent, unofficial open-source project. It is **not affiliated with, endorsed by, or sponsored by Anthropic, OpenAI, Google, or Orca**.
+- **Trademarks:** Anthropic and Claude are trademarks of Anthropic, PBC. OpenAI and Codex are trademarks of OpenAI, L.L.C. Google and Gemini are trademarks of Google LLC. All product names, logos, and icons belong to their respective owners and are used solely to identify locally installed CLIs.
+- **Provider Terms of Service:** This plugin invokes your locally installed official CLIs (`claude`, `codex`, `agy`) on your own machine and does not extract or replay Anthropic OAuth tokens outside Claude Code. You are solely responsible for ensuring your usage (including multi-account usage and polling intervals) complies with the Terms of Service of your Anthropic, OpenAI, and Google subscriptions. Keep polling intervals conservative (default: 5 minutes).
+- **Best-effort estimates ("AS IS"):** Displayed percentages, reset countdowns, and weekly burn-rate pacing are best-effort estimates parsed from local CLI output and may lag, break on upstream CLI changes, or differ from official billing portals. Do not treat them as authoritative billing data. Provided as-is under the [MIT License](LICENSE) without warranty of any kind.
+
+## License
+
+[MIT](LICENSE)
 
 ## Development
 

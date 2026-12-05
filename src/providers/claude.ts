@@ -1,8 +1,4 @@
 import { execFile } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
-import { platform } from 'node:os'
-import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { resolveCliBinary } from '../config-store'
 import type { AccountSlotConfig, AccountUsageSnapshot, UsageBucket } from '../types'
@@ -126,41 +122,6 @@ export function parseClaudeUsagePayload(payload: ClaudeUsageResponse, now = Date
   }
 
   return { buckets, extraInfo }
-}
-
-async function readClaudeAccessToken(profileDir: string): Promise<string | null> {
-  const credFile = join(profileDir, '.credentials.json')
-  if (existsSync(credFile)) {
-    try {
-      const parsed = JSON.parse(readFileSync(credFile, 'utf8')) as {
-        claudeAiOauth?: { accessToken?: string }
-      }
-      if (parsed.claudeAiOauth?.accessToken) {
-        return parsed.claudeAiOauth.accessToken
-      }
-    } catch {
-      // fall through
-    }
-  }
-
-  // On macOS, Claude CLI may store credentials in Keychain scoped by a hash of CLAUDE_CONFIG_DIR
-  if (platform() === 'darwin') {
-    const hash = createHash('sha256').update(profileDir).digest('hex').slice(0, 8)
-    for (const service of [`Claude Code-credentials-${hash}`, 'Claude Code-credentials']) {
-      try {
-        const { stdout } = await execFileAsync(
-          'security',
-          ['find-generic-password', '-s', service, '-w'],
-          { timeout: 4_000 }
-        )
-        const parsed = JSON.parse(stdout.trim()) as { claudeAiOauth?: { accessToken?: string } }
-        if (parsed.claudeAiOauth?.accessToken) return parsed.claudeAiOauth.accessToken
-      } catch {
-        // try next
-      }
-    }
-  }
-  return null
 }
 
 async function readClaudeAuthStatus(claudeBin: string, profileDir: string): Promise<ClaudeAuthStatus | null> {
@@ -356,9 +317,8 @@ export async function fetchClaudeAccountUsage(
   }
 
   const auth = await readClaudeAuthStatus(claudeBin, profileDir)
-  let token = await readClaudeAccessToken(profileDir)
 
-  if (!token && !auth?.loggedIn) {
+  if (!auth?.loggedIn) {
     return {
       ...base,
       status: 'signed_out',
@@ -367,13 +327,13 @@ export async function fetchClaudeAccountUsage(
     }
   }
 
-  base.email = auth?.email ?? null
-  base.orgName = auth?.orgName ?? null
-  base.planType = auth?.subscriptionType ?? null
+  base.email = auth.email ?? null
+  base.orgName = auth.orgName ?? null
+  base.planType = auth.subscriptionType ?? null
 
-  // Primary path: `claude -p --output-format json "/usage"`
-  // Automatically refreshes expired 8h access tokens via Claude's own OAuth refresh token
-  // with zero inference cost (num_turns: 0) and returns official usage directly.
+  // Strictly invoke the official `claude` CLI (`claude -p --output-format json "/usage"`),
+  // which automatically refreshes expired access tokens with zero inference cost (num_turns: 0)
+  // without ever extracting or replaying raw OAuth tokens outside Claude Code.
   const cliRes = await runClaudeCliUsage(claudeBin, profileDir)
   if (cliRes.ok && cliRes.resultText) {
     const parsed = parseClaudeCliUsageText(cliRes.resultText)
@@ -405,76 +365,10 @@ export async function fetchClaudeAccountUsage(
     }
   }
 
-  // Fallback: re-read (possibly just refreshed) OAuth token and query usage API directly
-  token = await readClaudeAccessToken(profileDir)
-  if (!token) {
-    return {
-      ...base,
-      status: 'needs_reauth',
-      buckets: [],
-      error: 'Signed in, but OAuth credentials file was not found in this isolated profile. Sign in again.'
-    }
-  }
-
-  try {
-    const res = await fetch('https://api.anthropic.com/api/oauth/usage', {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'anthropic-beta': 'oauth-2025-04-20',
-        'User-Agent': 'claude-code/2.1.0',
-        Accept: 'application/json'
-      },
-      signal: AbortSignal.timeout(15_000)
-    })
-
-    if (res.status === 401 || res.status === 403) {
-      return {
-        ...base,
-        status: 'needs_reauth',
-        buckets: [],
-        error: `OAuth token expired or rejected (HTTP ${res.status}). Click Sign In to refresh.`
-      }
-    }
-    if (res.status === 429) {
-      const retryAfterRaw = res.headers.get('retry-after')
-      const retrySec = retryAfterRaw ? Number(retryAfterRaw) : Number.NaN
-      const cooldownMs =
-        Number.isFinite(retrySec) && retrySec > 0
-          ? Math.min(15 * 60_000, Math.max(60_000, Math.round(retrySec * 1000)))
-          : 5 * 60_000
-      return {
-        ...base,
-        status: 'error',
-        buckets: [],
-        rateLimitedUntil: Date.now() + cooldownMs,
-        error: `Anthropic rate limit (HTTP 429) — backing off ${Math.round(cooldownMs / 60_000)}m.`
-      }
-    }
-    if (!res.ok) {
-      const body = (await res.text()).slice(0, 200)
-      return {
-        ...base,
-        status: 'error',
-        buckets: [],
-        error: `Anthropic usage HTTP ${res.status}: ${body}`
-      }
-    }
-
-    const payload = (await res.json()) as ClaudeUsageResponse
-    const { buckets, extraInfo } = parseClaudeUsagePayload(payload)
-    return {
-      ...base,
-      extraInfo,
-      status: 'ok',
-      buckets,
-      error: null
-    }
-  } catch (err) {
-    return {
-      ...base,
-      status: 'error',
-      buckets: [],
-      error: err instanceof Error ? err.message : String(err)
-    }
+  return {
+    ...base,
+    status: 'error',
+    buckets: [],
+    error: 'Could not read usage from Claude CLI (`/usage`). Try refreshing or re-signing in.'
   }
 }
