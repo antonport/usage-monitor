@@ -67,3 +67,42 @@ export type UsageMonitorSnapshot = {
   remoteError?: string | null
   showGeminiThirdParty?: boolean
 }
+
+export type SiResetEntry = {
+  id: string
+  provider: ProviderKind
+  resetType: string
+  scope: string | null
+  announcedAt: string
+  usableUntil: string | null
+  text: string
+  author: string | null
+  sourceUrl: string | null
+}
+
+export type SiResetForecast = {
+  days: number
+  claim: number
+  by: string | null
+}
+
+export type SiProviderResetSummary = {
+  provider: ProviderKind
+  trackerName: string
+  trackerUrl: string
+  daysSinceLast: number | null
+  avgIntervalDays: number | null
+  longestWaitDays: number | null
+  totalResets: number
+  latestReset: SiResetEntry | null
+  forecast: SiResetForecast | null
+  activeWatch: string | null
+  scheduledReset: string | null
+  history: SiResetEntry[]
+}
+
+export type SiResetsSnapshot = {
+  fetchedAt: number
+  providers: Record<ProviderKind, SiProviderResetSummary | null>
+  error: string | null
+}

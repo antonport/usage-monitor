@@ -453,6 +453,91 @@
         0%, 100% { opacity: 1; }
         50% { opacity: 0.35; }
       }
+
+      /* SI Resets prognosis & timeline */
+      .intel-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1.5px 7px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 650;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--fg);
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .intel-pill:hover { filter: brightness(1.12); }
+      .intel-pill.ok { color: var(--ok-fg); background: var(--ok-bg); border-color: rgba(34, 197, 94, 0.38); }
+      .intel-pill.warn { color: var(--warn-fg); background: var(--warn-bg); border-color: rgba(245, 158, 11, 0.38); }
+      .intel-pill.info { color: #7dd3fc; background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.38); }
+
+      .prog-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+      }
+      @media (min-width: 720px) {
+        .prog-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      .prog-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 10px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .prog-callout {
+        padding: 7px 9px;
+        border-radius: 7px;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .prog-callout.ok { background: var(--ok-bg); border-color: rgba(34, 197, 94, 0.35); }
+      .prog-callout.warn { background: var(--warn-bg); border-color: rgba(245, 158, 11, 0.35); }
+      .prog-callout.info { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.35); }
+      .prog-main { font-size: 12.5px; font-weight: 750; color: var(--fg); }
+      .prog-callout.ok .prog-main { color: var(--ok-fg); }
+      .prog-callout.warn .prog-main { color: var(--warn-fg); }
+      .prog-callout.info .prog-main { color: #7dd3fc; }
+      .prog-stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        padding-top: 6px;
+        border-top: 1px solid var(--border);
+      }
+      .prog-stat { display: flex; flex-direction: column; gap: 1px; }
+      .prog-stat-lbl { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+      .prog-stat-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+      .timeline-row {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 9px 0;
+        border-top: 1px solid var(--border);
+      }
+      .timeline-row:first-child { border-top: none; padding-top: 2px; }
+      .timeline-row:last-child { padding-bottom: 2px; }
+      .timeline-text {
+        font-size: 11.5px;
+        line-height: 1.45;
+        color: var(--fg);
+        white-space: pre-line;
+        user-select: text;
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .top-loader-bar, .skel-block, .skel-arc, .dot.pulse, .spin { animation: none; }
       }
@@ -465,6 +550,10 @@
       const app = document.getElementById('app')
       let state = null
       let settingsOpen = false
+      let resetsOpen = false
+      let resetsFilter = 'all'
+      let resetIntel = null
+      let resetIntelBusy = false
       let addOpen = false
       let busy = false
       let busyAccountId = null
@@ -639,6 +728,81 @@
         } catch {
           return false
         }
+      }
+
+      async function loadResetIntel(refresh = false) {
+        if (resetIntelBusy) return
+        resetIntelBusy = true
+        if (resetsOpen) render()
+        try {
+          const res = await orca.plugin.request('usageMonitor.resetIntel', { refresh }, { timeoutMs: 20000 })
+          if (res && typeof res === 'object' && 'providers' in res) {
+            resetIntel = res
+          }
+        } catch {
+          // non-fatal
+        } finally {
+          resetIntelBusy = false
+          render()
+        }
+      }
+
+      function fmtShortDate(iso) {
+        if (!iso) return ''
+        const ms = Date.parse(iso)
+        if (!Number.isFinite(ms)) return ''
+        return new Intl.DateTimeFormat(undefined, {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).format(new Date(ms))
+      }
+
+      function fmtRelDays(iso, now = Date.now()) {
+        if (!iso) return ''
+        const ms = Date.parse(iso)
+        if (!Number.isFinite(ms)) return ''
+        const diffSec = Math.round((now - ms) / 1000)
+        if (diffSec < 0) {
+          const cd = fmtCountdownParts(ms, now)
+          return cd ? cd.compact : ''
+        }
+        if (diffSec < 3600) return `${Math.max(1, Math.floor(diffSec / 60))}m ago`
+        if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`
+        return `${Math.floor(diffSec / 86400)}d ago`
+      }
+
+      function providerIntelBadge(provider) {
+        const info = resetIntel && resetIntel.providers ? resetIntel.providers[provider] : null
+        if (!info) return ''
+        const now = Date.now()
+        if (info.scheduledReset) {
+          return `<button class="intel-pill info" data-open-resets="${esc(provider)}" title="Scheduled bonus reset: ${esc(info.scheduledReset)}">⚡ Scheduled</button>`
+        }
+        if (info.activeWatch) {
+          return `<button class="intel-pill warn" data-open-resets="${esc(provider)}" title="Active reset watch: ${esc(info.activeWatch)}">⚡ Watch</button>`
+        }
+        if (info.latestReset) {
+          const announcedMs = Date.parse(info.latestReset.announcedAt)
+          if (Number.isFinite(announcedMs) && now - announcedMs <= 24 * 3600_000) {
+            const excerpt = info.latestReset.text.replace(/\s+/g, ' ').slice(0, 140)
+            return `<button class="intel-pill ok" data-open-resets="${esc(provider)}" title="${esc(excerpt)}">⚡ Bonus reset</button>`
+          }
+          if (info.latestReset.usableUntil) {
+            const untilMs = Date.parse(info.latestReset.usableUntil)
+            if (Number.isFinite(untilMs) && untilMs > now) {
+              const cd = fmtCountdownParts(untilMs, now)
+              return `<button class="intel-pill warn" data-open-resets="${esc(provider)}" title="Banked free full reset available until ${esc(fmtShortDate(info.latestReset.usableUntil))}">★ Free reset${cd ? ` · ${esc(cd.value)}` : ''}</button>`
+            }
+          }
+        }
+        if (info.forecast && info.forecast.days > 0) {
+          const pct = Math.round(info.forecast.claim * 100)
+          return `<button class="intel-pill info" data-open-resets="${esc(provider)}" title="si-resets.com prognosis: ${pct}% chance of bonus reset within ${info.forecast.days}d">~${pct}% ≤${info.forecast.days}d</button>`
+        }
+        return ''
       }
 
       async function checkUpdate() {
@@ -1058,6 +1222,7 @@
                   ? ''
                   : `
                     <div class="row nowrap" style="gap:4px;">
+                      ${providerIntelBadge(acc.provider)}
                       ${statusBadge}
                       <button class="xs ghost" data-refresh-acc="${esc(acc.id)}" ${isBusy ? 'disabled' : ''} title="${esc(acc.updatedAt ? `Updated ${fmtAgo(acc.updatedAt)} · click to refresh` : 'Refresh')}">
                         <span class="${isBusy ? 'spin' : ''}">↻</span>
@@ -1210,6 +1375,177 @@
         `
       }
 
+      function renderPrognosisCard(provider) {
+        const info = resetIntel && resetIntel.providers ? resetIntel.providers[provider] : null
+        const now = Date.now()
+        if (!info) {
+          return `
+            <div class="prog-card">
+              <div class="row between">
+                <div class="row" style="gap:8px;">
+                  ${renderProviderLogo(provider, true)}
+                  <strong>${esc(providerLabel(provider))}</strong>
+                </div>
+                <span class="muted">Unavailable</span>
+              </div>
+            </div>
+          `
+        }
+
+        let tone = ''
+        let headline = 'No active forecast'
+        let sub = info.avgIntervalDays ? `Historical avg every ${info.avgIntervalDays}d` : ''
+
+        if (info.scheduledReset) {
+          tone = 'info'
+          headline = 'Scheduled bonus reset'
+          sub = info.scheduledReset
+        } else if (info.activeWatch) {
+          tone = 'warn'
+          headline = 'Reset watch active'
+          sub = info.activeWatch
+        } else if (info.latestReset && Number.isFinite(Date.parse(info.latestReset.announcedAt)) && now - Date.parse(info.latestReset.announcedAt) <= 24 * 3600_000) {
+          tone = 'ok'
+          headline = `Reset ${fmtRelDays(info.latestReset.announcedAt, now)}`
+          sub = info.latestReset.text.split('\n')[0].slice(0, 90)
+        } else if (info.latestReset && info.latestReset.usableUntil && Date.parse(info.latestReset.usableUntil) > now) {
+          const cd = fmtCountdownParts(Date.parse(info.latestReset.usableUntil), now)
+          tone = 'warn'
+          headline = `Free banked reset available`
+          sub = `Expires ${fmtShortDate(info.latestReset.usableUntil)}${cd ? ` (${cd.compact})` : ''}`
+        } else if (info.forecast) {
+          const pct = Math.round(info.forecast.claim * 100)
+          tone = 'info'
+          headline = `${pct}% chance within ${info.forecast.days}d`
+          sub = info.forecast.by ? `Forecast window through ${fmtShortDate(info.forecast.by)}` : `Based on ${info.totalResets} past resets`
+        } else if (info.daysSinceLast !== null && info.avgIntervalDays && info.daysSinceLast > info.avgIntervalDays) {
+          tone = 'warn'
+          headline = `${info.daysSinceLast}d since last (above avg)`
+          sub = `Typical gap is ${info.avgIntervalDays}d · max ${info.longestWaitDays ?? '—'}d`
+        } else if (info.daysSinceLast !== null) {
+          headline = `Last reset ${info.daysSinceLast === 0 ? 'today' : `${info.daysSinceLast}d ago`}`
+          sub = info.avgIntervalDays ? `Avg every ${info.avgIntervalDays}d` : ''
+        }
+
+        return `
+          <div class="prog-card">
+            <div class="row between nowrap">
+              <div class="row nowrap" style="gap:8px; min-width:0;">
+                ${renderProviderLogo(provider, true)}
+                <strong style="font-size:13px;">${esc(providerLabel(provider))}</strong>
+              </div>
+              <button class="xs ghost" data-open-url="${esc(info.trackerUrl)}" title="Open ${esc(info.trackerUrl)}">↗</button>
+            </div>
+            <div class="prog-callout ${tone}">
+              <span class="prog-main">${esc(headline)}</span>
+              ${sub ? `<span class="muted" style="font-size:10.5px;">${esc(sub)}</span>` : ''}
+            </div>
+            <div class="prog-stats">
+              <div class="prog-stat">
+                <span class="prog-stat-lbl">Since last</span>
+                <span class="prog-stat-val">${info.daysSinceLast !== null ? `${info.daysSinceLast}d` : '—'}</span>
+              </div>
+              <div class="prog-stat">
+                <span class="prog-stat-lbl">Avg gap</span>
+                <span class="prog-stat-val">${info.avgIntervalDays !== null ? `${info.avgIntervalDays}d` : '—'}</span>
+              </div>
+              <div class="prog-stat">
+                <span class="prog-stat-lbl">Total</span>
+                <span class="prog-stat-val">${info.totalResets}</span>
+              </div>
+            </div>
+          </div>
+        `
+      }
+
+      function renderResetsView() {
+        const providers = ['claude', 'codex', 'gemini']
+        const entries = []
+        if (resetIntel && resetIntel.providers) {
+          for (const p of providers) {
+            if (resetsFilter !== 'all' && resetsFilter !== p) continue
+            const info = resetIntel.providers[p]
+            if (info && Array.isArray(info.history)) {
+              for (const item of info.history) entries.push(item)
+            }
+          }
+        }
+        entries.sort((a, b) => Date.parse(b.announcedAt) - Date.parse(a.announcedAt))
+
+        return `
+          <div class="stack">
+            <div class="row between">
+              <button class="sm" id="btn-close-resets">← Back to Usage</button>
+              <div class="row" style="gap:4px;">
+                <button class="xs ${resetsFilter === 'all' ? 'primary' : 'ghost'}" data-resets-filter="all">All</button>
+                <button class="xs ${resetsFilter === 'claude' ? 'primary' : 'ghost'}" data-resets-filter="claude">Claude</button>
+                <button class="xs ${resetsFilter === 'codex' ? 'primary' : 'ghost'}" data-resets-filter="codex">Codex</button>
+                <button class="xs ${resetsFilter === 'gemini' ? 'primary' : 'ghost'}" data-resets-filter="gemini">Gemini</button>
+                <button class="xs ghost" id="btn-refresh-resets" ${resetIntelBusy ? 'disabled' : ''} title="Refresh from si-resets.com">
+                  <span class="${resetIntelBusy ? 'spin' : ''}">↻</span>
+                </button>
+              </div>
+            </div>
+
+            ${resetIntel && resetIntel.error ? `<div class="callout warn">${esc(resetIntel.error)}</div>` : ''}
+
+            ${
+              !resetIntel
+                ? `<div class="card muted">Loading reset history &amp; prognosis from si-resets.com…</div>`
+                : `
+                  <div class="prog-grid">
+                    ${providers.map(renderPrognosisCard).join('')}
+                  </div>
+
+                  <div class="card">
+                    <div class="row between" style="margin-bottom:6px;">
+                      <span class="section-title">Global Bonus Reset History (${entries.length})</span>
+                      <button class="xs ghost" data-open-url="https://si-resets.com/">si-resets.com ↗</button>
+                    </div>
+                    ${
+                      entries.length === 0
+                        ? `<div class="muted">No reset announcements found for this filter.</div>`
+                        : entries
+                            .slice(0, 25)
+                            .map((item) => {
+                              const typeCls = item.resetType === 'banked' ? 'warn' : item.resetType === 'full' ? 'ok' : ''
+                              return `
+                                <div class="timeline-row">
+                                  <div class="row between nowrap" style="gap:6px;">
+                                    <div class="row nowrap" style="gap:6px; min-width:0;">
+                                      ${renderProviderLogo(item.provider, true)}
+                                      <strong style="font-size:12px;">${esc(providerLabel(item.provider))}</strong>
+                                      <span class="badge ${typeCls}" style="font-size:9.5px; padding:1px 6px;">${esc(item.resetType)}</span>
+                                      ${item.scope ? `<span class="muted" style="font-size:10.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(item.scope)}</span>` : ''}
+                                    </div>
+                                    <span class="mono muted" style="flex-shrink:0;" title="${esc(fmtShortDate(item.announcedAt))}">
+                                      ${esc(fmtRelDays(item.announcedAt))} · ${esc(fmtShortDate(item.announcedAt))}
+                                    </span>
+                                  </div>
+                                  ${item.text ? `<div class="timeline-text">${esc(item.text)}</div>` : ''}
+                                  <div class="row between" style="gap:6px;">
+                                    <span class="muted" style="font-size:10.5px;">
+                                      ${item.author ? `@${esc(item.author)}` : ''}
+                                      ${item.usableUntil ? ` · usable until ${esc(fmtShortDate(item.usableUntil))}` : ''}
+                                    </span>
+                                    ${
+                                      item.sourceUrl
+                                        ? `<button class="xs ghost" data-open-url="${esc(item.sourceUrl)}">Source ↗</button>`
+                                        : ''
+                                    }
+                                  </div>
+                                </div>
+                              `
+                            })
+                            .join('')
+                    }
+                  </div>
+                `
+            }
+          </div>
+        `
+      }
+
       function renderSkeletonGauge(hero = true) {
         const cx = hero ? 70 : 50
         const cy = hero ? 67 : 48
@@ -1298,18 +1634,19 @@
         const hostLabel = isRemote ? state.remoteUrl.replace(/^orca:\/\//, '') : 'Local'
 
         app.innerHTML = `
-          ${busy || busyAccountId ? `<div class="top-loader"><div class="top-loader-bar"></div></div>` : ''}
+          ${busy || busyAccountId || (resetsOpen && resetIntelBusy) ? `<div class="top-loader"><div class="top-loader-bar"></div></div>` : ''}
           <div class="header">
             <div class="row" style="gap:6px;">
-              <button class="icon-btn ${settingsOpen ? 'active' : ''}" id="btn-settings" title="Settings (Server Connection, CLI Status)">⚙</button>
+              <button class="icon-btn ${settingsOpen ? 'active' : ''}" id="btn-settings" title="Settings (Manage Accounts, Display, Server Connection)">⚙</button>
               <h1 class="title">Usage</h1>
               <span class="badge ${isRemote ? (state.remoteConnected ? 'ok' : 'danger') : ''}">
                 <span class="dot"></span>${esc(hostLabel)}
               </span>
             </div>
             <div class="row" style="gap:6px;">
+              <button class="sm ${resetsOpen ? 'primary' : ''}" id="btn-toggle-resets" title="Community global reset history & prognosis (si-resets.com)">⚡ Resets</button>
               ${
-                !settingsOpen
+                !settingsOpen && !resetsOpen
                   ? `<button class="sm ${addOpen ? 'primary' : ''}" id="btn-toggle-add" title="Add an Anthropic, Codex, or Gemini account">+ Add</button>`
                   : ''
               }
@@ -1352,7 +1689,9 @@
           ${
             settingsOpen
               ? renderSettingsView()
-              : `
+              : resetsOpen
+                ? renderResetsView()
+                : `
                 ${addOpen ? renderAddAccountCard() : ''}
                 ${
                   state.accounts.length > 0
@@ -1447,6 +1786,7 @@
         if (btnSettings) {
           btnSettings.addEventListener('click', () => {
             settingsOpen = !settingsOpen
+            resetsOpen = false
             addOpen = false
             editingAccountId = null
             notice = null
@@ -1460,6 +1800,44 @@
             render()
           })
         }
+
+        const btnToggleResets = document.getElementById('btn-toggle-resets')
+        if (btnToggleResets) {
+          btnToggleResets.addEventListener('click', () => {
+            resetsOpen = !resetsOpen
+            settingsOpen = false
+            addOpen = false
+            if (resetsOpen && !resetIntel) void loadResetIntel(false)
+            render()
+          })
+        }
+        const btnCloseResets = document.getElementById('btn-close-resets')
+        if (btnCloseResets) {
+          btnCloseResets.addEventListener('click', () => {
+            resetsOpen = false
+            render()
+          })
+        }
+        const btnRefreshResets = document.getElementById('btn-refresh-resets')
+        if (btnRefreshResets) {
+          btnRefreshResets.addEventListener('click', () => void loadResetIntel(true))
+        }
+        app.querySelectorAll('[data-resets-filter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            resetsFilter = btn.dataset.resetsFilter || 'all'
+            render()
+          })
+        })
+        app.querySelectorAll('[data-open-resets]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            resetsFilter = btn.dataset.openResets || 'all'
+            resetsOpen = true
+            settingsOpen = false
+            addOpen = false
+            if (!resetIntel) void loadResetIntel(false)
+            render()
+          })
+        })
 
         const btnToggleAdd = document.getElementById('btn-toggle-add')
         if (btnToggleAdd) {
@@ -1751,7 +2129,9 @@
 
       render()
       void req('usageMonitor.state', { refresh: false }, 60000)
+      void loadResetIntel(false)
       void checkUpdate()
+      setInterval(() => void loadResetIntel(false), 15 * 60 * 1000)
       setInterval(() => void checkUpdate(), 6 * 60 * 60 * 1000)
       setInterval(() => {
         if (

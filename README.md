@@ -14,6 +14,7 @@ A clean, multi-account AI quota & burn-rate dashboard for [Orca](https://github.
 - **Zero-cost Claude OAuth refresh** — Automatically keeps Anthropic's 8-hour OAuth tokens refreshed via `claude -p --output-format json "/usage"` (zero inference turns, `$0` cost), with 5-minute caching, disk-backed fallback, and exponential `429` backoff.
 - **Gemini display toggle** — Shows Gemini usage cleanly by default, with an optional toggle in **⚙ Settings → Display** to include Antigravity's third-party Claude/GPT quota buckets.
 - **Local or headless remote server** — Run directly on your desktop, or connect to a remote Orca dev server (`orca://<env-name>`) over Orca's environment bridge.
+- **Global reset history & prognosis** — Integrates read-only community trackers from [si-resets.com](https://si-resets.com/) (`claude-reset.com`, `codex.si-resets.com`, `gemini-resets.com`) to surface live bonus-reset alerts, banked free resets, statistical forecasts, and past reset announcements with source links under **⚡ Resets**.
 - **Status bar & 1-click updates** — Compact live summary in Orca's status bar with local reset times on hover, plus built-in update checks (`⬆`).
 
 ## Install in Orca
@@ -65,7 +66,7 @@ Then in Orca desktop, open **⚙ Settings → Server Connection** and enter `orc
 ## Privacy & Security
 
 - All credentials, config, and cached snapshots stay strictly on your local machine (or your own remote host) under `~/.orca/usage-monitor/` with `0700`/`0600` permissions. The plugin author never receives, transmits, or has access to your tokens or usage data.
-- The panel makes zero external network requests (all CSS, SVG icons, and gauges are inline) and collects no telemetry or analytics.
+- The panel makes zero external network requests (all CSS, SVG icons, and gauges are inline) and collects no telemetry or analytics. The background worker makes optional, anonymous read-only `GET` requests to `si-resets.com` trackers (cached 15 minutes) for public reset history and forecasts; no account info or credentials are ever sent.
 - When running the optional headless server (`usage-monitor-api.service`), keep it bound strictly to loopback (`127.0.0.1:17701`) and connect via Orca's authenticated `orca://` bridge or a private SSH/VPN tunnel — **never expose the API port directly to the public internet**.
 
 ## Disclaimer, Acceptable Use & Trademarks

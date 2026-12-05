@@ -20,6 +20,7 @@ import {
   startLoginSession,
   submitLoginCode
 } from './login-manager'
+import { fetchSiResetsSnapshot } from './providers/si-resets'
 import { buildUsageSnapshot, invalidateAccountCache } from './snapshot'
 import type { ProviderKind } from './types'
 
@@ -108,6 +109,14 @@ export async function startServer(): Promise<void> {
           forceRefresh: url.searchParams.get('refresh') === '1'
         })
         sendJson(res, 200, snap)
+        return
+      }
+
+      if (req.method === 'GET' && url.pathname === '/resets') {
+        const resets = await fetchSiResetsSnapshot({
+          forceRefresh: url.searchParams.get('refresh') === '1'
+        })
+        sendJson(res, 200, resets)
         return
       }
 

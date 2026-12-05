@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import { extractClaudeCliJsonResult, parseClaudeCliUsageText, parseClaudeUsagePayload } from './claude'
 import { parseCodexRateLimits } from './codex'
 import { parseAgyUsageJson } from './gemini'
+import { parseSiProviderData } from './si-resets'
 
 describe('usage providers parsers', () => {
   it('parses Claude OAuth usage payload with 5h, weekly, scoped limits, and extra spend', () => {
@@ -147,5 +148,46 @@ describe('usage providers parsers', () => {
     assert.equal(buckets[2].usedPercent, 52)
     assert.equal(buckets[3].usedPercent, 0)
     assert.equal(buckets[3].resetLabel, 'unused')
+  })
+
+  it('parses si-resets.com status, forecast, and history payloads', () => {
+    const parsed = parseSiProviderData(
+      'codex',
+      {
+        data: {
+          latest_reset: {
+            id: '123',
+            reset_type: 'full',
+            scope: 'all',
+            announced_at: '2026-12-03T07:47:17.000Z',
+            usable_until: null,
+            text: 'Reset is done',
+            source: { author: 'thsottiaux', url: 'https://x.com/thsottiaux/status/123' }
+          },
+          forecast: { days: 6, claim: 0.8, by: '2026-12-11T09:09:12.326Z' },
+          stats: { total: 77, days_since_last: 2, avg_interval_days: 5.8, longest_wait_days: 67.7 }
+        }
+      },
+      {
+        data: [
+          {
+            id: '123',
+            reset_type: 'full',
+            scope: 'all',
+            announced_at: '2026-12-03T07:47:17.000Z',
+            text: 'Reset is done',
+            source: { author: 'thsottiaux', url: 'https://x.com/thsottiaux/status/123' }
+          }
+        ]
+      }
+    )
+    assert.equal(parsed.provider, 'codex')
+    assert.equal(parsed.totalResets, 77)
+    assert.equal(parsed.daysSinceLast, 2)
+    assert.equal(parsed.avgIntervalDays, 5.8)
+    assert.equal(parsed.forecast?.days, 6)
+    assert.equal(parsed.forecast?.claim, 0.8)
+    assert.equal(parsed.history.length, 1)
+    assert.equal(parsed.history[0]?.sourceUrl, 'https://x.com/thsottiaux/status/123')
   })
 })

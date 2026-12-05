@@ -1,5 +1,5 @@
 import type { PluginUpdateResult, PluginUpdateStatus } from './self-update'
-import type { ProviderKind, UsageMonitorSnapshot } from './types'
+import type { ProviderKind, SiResetsSnapshot, UsageMonitorSnapshot } from './types'
 
 export {}
 
@@ -66,6 +66,11 @@ declare module 'orca' {
     'usageMonitor.setDisplayPrefs': {
       input: { showGeminiThirdParty: boolean }
       output: UsageMonitorSnapshot
+    }
+    /** Fetch community reset history & prognosis from si-resets.com trackers. */
+    'usageMonitor.resetIntel': {
+      input?: { refresh?: boolean }
+      output: SiResetsSnapshot
     }
     /** Check GitHub for a newer plugin commit. */
     'usageMonitor.checkUpdate': { output: PluginUpdateStatus }

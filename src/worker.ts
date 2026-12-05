@@ -18,10 +18,11 @@ import {
   submitLoginCode
 } from './login-manager'
 import './protocol'
+import { fetchSiResetsSnapshot } from './providers/si-resets'
 import { callOrcaEnvApi, closeAllBridgeTerminals } from './remote-bridge'
 import { applyPluginUpdate, checkForPluginUpdate } from './self-update'
 import { buildUsageSnapshot, invalidateAccountCache } from './snapshot'
-import type { UsageMonitorSnapshot } from './types'
+import type { SiResetsSnapshot, UsageMonitorSnapshot } from './types'
 
 const SECRET_REMOTE_TOKEN_KEY = 'usageMonitor.remoteToken'
 const STATUS_BAR_ID = 'usage-monitor-status'
@@ -359,6 +360,27 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('usageMonitor.setDisplayPrefs', async ({ showGeminiThirdParty }) => {
     await orca.settings.set('showGeminiThirdParty', Boolean(showGeminiThirdParty))
     return publish({ forceRefresh: false })
+  })
+
+  orca.panels.handle('usageMonitor.resetIntel', async (input) => {
+    const forceRefresh = Boolean(input?.refresh)
+    try {
+      return await fetchSiResetsSnapshot({ forceRefresh })
+    } catch {
+      const remote = await getRemoteConfig(orca)
+      if (remote) {
+        return callRemoteApi<SiResetsSnapshot>(
+          remote,
+          'GET',
+          forceRefresh ? '/resets?refresh=1' : '/resets'
+        )
+      }
+      return {
+        fetchedAt: Date.now(),
+        providers: { claude: null, codex: null, gemini: null },
+        error: 'Could not reach si-resets.com.'
+      }
+    }
   })
 
   orca.panels.handle('usageMonitor.checkUpdate', async () => checkForPluginUpdate())
