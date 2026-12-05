@@ -146,7 +146,7 @@ async function fetchProviderSummary(provider: ProviderKind): Promise<SiProviderR
   const { baseUrl } = TRACKERS[provider]
   const [statusPayload, resetsPayload] = await Promise.all([
     fetchJson<RawSiStatusResponse>(`${baseUrl}/api/v1/status`),
-    fetchJson<RawSiResetsResponse>(`${baseUrl}/api/v1/resets?limit=12`)
+    fetchJson<RawSiResetsResponse>(`${baseUrl}/api/v1/resets?limit=100`)
   ])
   if (!statusPayload && !resetsPayload) return null
   return parseSiProviderData(provider, statusPayload, resetsPayload)

@@ -521,6 +521,35 @@
       .prog-stat-lbl { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
       .prog-stat-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+      .heatmap-box {
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        padding: 7px 8px 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .heatmap-svg { width: 100%; height: auto; display: block; overflow: visible; }
+      .heatmap-cell.clickable { cursor: pointer; }
+      .heatmap-cell.clickable:hover { filter: brightness(1.18); }
+      .heatmap-legend {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        font-size: 9.5px;
+        color: var(--muted);
+      }
+      .heatmap-legend-item { display: inline-flex; align-items: center; gap: 3px; }
+      .heatmap-swatch {
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        display: inline-block;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+      }
+
       .timeline-row {
         display: flex;
         flex-direction: column;
@@ -1375,7 +1404,130 @@
         `
       }
 
-      function renderPrognosisCard(provider) {
+      function providerAccentHex(provider) {
+        if (provider === 'claude') return '#e88b6b'
+        if (provider === 'codex') return '#34d399'
+        return '#818cf8'
+      }
+
+      function localDateKey(d) {
+        const y = d.getFullYear()
+        const m = String(d.getMonth() + 1).padStart(2, '0')
+        const day = String(d.getDate()).padStart(2, '0')
+        return `${y}-${m}-${day}`
+      }
+
+      function renderResetHeatmap(provider, history, weeks = 20) {
+        const color = providerAccentHex(provider)
+        const byDay = new Map()
+        for (const item of history || []) {
+          const ms = Date.parse(item.announcedAt)
+          if (!Number.isFinite(ms)) continue
+          const key = localDateKey(new Date(ms))
+          const prev = byDay.get(key)
+          if (!prev) {
+            byDay.set(key, item)
+          } else if (prev.resetType !== 'full' && item.resetType === 'full') {
+            byDay.set(key, item)
+          }
+        }
+
+        const now = new Date()
+        const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+        const endSunday = new Date(todayMidnight)
+        endSunday.setDate(endSunday.getDate() - endSunday.getDay())
+        const startDate = new Date(endSunday)
+        startDate.setDate(startDate.getDate() - (weeks - 1) * 7)
+
+        const cell = 10
+        const gap = 2.6
+        const step = cell + gap
+        const leftPad = 24
+        const topPad = 14
+        const width = leftPad + weeks * step
+        const height = topPad + 7 * step
+        const patId = `pat-banked-${provider}-${weeks}`
+
+        const monthFmt = new Intl.DateTimeFormat(undefined, { month: 'short' })
+        const tipDateFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+
+        let monthLabelsSvg = ''
+        let lastMonth = -1
+        let lastLabelCol = -3
+        let cellsSvg = ''
+
+        for (let col = 0; col < weeks; col++) {
+          const colDate = new Date(startDate)
+          colDate.setDate(startDate.getDate() + col * 7)
+          const m = colDate.getMonth()
+          if (m !== lastMonth && col - lastLabelCol >= 2) {
+            const x = leftPad + col * step
+            monthLabelsSvg += `<text x="${x.toFixed(1)}" y="9" fill="var(--muted)" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(monthFmt.format(colDate))}</text>`
+            lastLabelCol = col
+          }
+          lastMonth = m
+
+          for (let row = 0; row < 7; row++) {
+            const d = new Date(startDate)
+            d.setDate(startDate.getDate() + col * 7 + row)
+            if (d > todayMidnight) continue
+
+            const key = localDateKey(d)
+            const entry = byDay.get(key)
+            const x = (leftPad + col * step).toFixed(1)
+            const y = (topPad + row * step).toFixed(1)
+
+            if (!entry) {
+              cellsSvg += `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2.4" fill="rgba(255,255,255,0.065)"><title>${esc(tipDateFmt.format(d))} · no reset</title></rect>`
+            } else {
+              const isBanked = entry.resetType === 'banked'
+              const isPartial = entry.resetType === 'partial'
+              const fill = isBanked ? `url(#${patId})` : isPartial ? `${color}88` : color
+              const stroke = 'rgba(255,255,255,0.72)'
+              const excerpt = entry.text ? ` — ${entry.text.replace(/\s+/g, ' ').slice(0, 90)}` : ''
+              const tip = `${tipDateFmt.format(d)} · ${entry.resetType} reset${excerpt}`
+              const openAttr = entry.sourceUrl ? ` data-open-url="${esc(entry.sourceUrl)}"` : ''
+              const cls = entry.sourceUrl ? 'heatmap-cell clickable' : 'heatmap-cell'
+              cellsSvg += `<rect class="${cls}"${openAttr} x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2.4" fill="${fill}" stroke="${stroke}" stroke-width="0.9"><title>${esc(tip)}</title></rect>`
+            }
+          }
+        }
+
+        const dayLabels = [
+          { row: 1, text: 'Mon' },
+          { row: 3, text: 'Wed' },
+          { row: 5, text: 'Fri' }
+        ]
+        const dayLabelsSvg = dayLabels
+          .map(
+            (dl) =>
+              `<text x="0" y="${(topPad + dl.row * step + cell * 0.72).toFixed(1)}" fill="var(--muted)" font-size="7.6" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${dl.text}</text>`
+          )
+          .join('')
+
+        return `
+          <div class="heatmap-box">
+            <svg class="heatmap-svg" viewBox="0 0 ${width.toFixed(1)} ${height.toFixed(1)}" role="img" aria-label="${esc(providerLabel(provider))} reset history heatmap">
+              <defs>
+                <pattern id="${patId}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect width="4" height="4" fill="#141820" />
+                  <rect width="2" height="4" fill="${color}" />
+                </pattern>
+              </defs>
+              ${monthLabelsSvg}
+              ${dayLabelsSvg}
+              ${cellsSvg}
+            </svg>
+            <div class="heatmap-legend">
+              <span class="heatmap-legend-item"><span class="heatmap-swatch" style="background:${color}; border-color:rgba(255,255,255,0.6);"></span>full</span>
+              <span class="heatmap-legend-item"><span class="heatmap-swatch" style="background:repeating-linear-gradient(-45deg, ${color}, ${color} 2px, #141820 2px, #141820 4px); border-color:rgba(255,255,255,0.6);"></span>banked</span>
+              <span class="heatmap-legend-item"><span class="heatmap-swatch" style="background:rgba(255,255,255,0.065);"></span>none</span>
+            </div>
+          </div>
+        `
+      }
+
+      function renderPrognosisCard(provider, weeks = 20) {
         const info = resetIntel && resetIntel.providers ? resetIntel.providers[provider] : null
         const now = Date.now()
         if (!info) {
@@ -1440,6 +1592,7 @@
               <span class="prog-main">${esc(headline)}</span>
               ${sub ? `<span class="muted" style="font-size:10.5px;">${esc(sub)}</span>` : ''}
             </div>
+            ${renderResetHeatmap(provider, info.history, weeks)}
             <div class="prog-stats">
               <div class="prog-stat">
                 <span class="prog-stat-lbl">Since last</span>
@@ -1493,8 +1646,10 @@
               !resetIntel
                 ? `<div class="card muted">Loading reset history &amp; prognosis from si-resets.com…</div>`
                 : `
-                  <div class="prog-grid">
-                    ${providers.map(renderPrognosisCard).join('')}
+                  <div class="${resetsFilter === 'all' ? 'prog-grid' : 'stack'}">
+                    ${(resetsFilter === 'all' ? providers : [resetsFilter])
+                      .map((p) => renderPrognosisCard(p, resetsFilter === 'all' ? 18 : 26))
+                      .join('')}
                   </div>
 
                   <div class="card">

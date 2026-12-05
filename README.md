@@ -35,6 +35,12 @@ Install whichever CLIs you want to monitor (you only need the ones for providers
 | **OpenAI Codex** | `codex` | Isolated `CODEX_HOME` · `codex app-server` `account/rateLimits/read` |
 | **Google Gemini / Antigravity** | `agy` | Isolated `HOME` · `agy usage --json` |
 
+## Global Reset History & Prognosis (`⚡ Resets`)
+
+Click **⚡ Resets** (or any live alert pill on an account card) to inspect community-tracked bonus resets, banked free resets, statistical forecasts, and compact provider heatmaps powered by [si-resets.com](https://si-resets.com/).
+
+![Usage Monitor reset history and prognosis](docs/screenshots/resets.png)
+
 ## Settings & Account Management
 
 Open **⚙ Settings** to manage accounts, rename/re-login/sign-out/remove slots, add new accounts, toggle Gemini third-party buckets, or connect to a remote server.
