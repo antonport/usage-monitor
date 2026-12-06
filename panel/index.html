@@ -34,7 +34,82 @@
         --danger: #ef4444;
         --danger-fg: #f87171;
         --danger-bg: rgba(239, 68, 68, 0.15);
+        --accent-fg: #60a5fa;
+        --accent-bg: rgba(59, 130, 246, 0.14);
+        --info-fg: #7dd3fc;
+        --info-bg: rgba(56, 189, 248, 0.14);
+        --info-border: rgba(56, 189, 248, 0.38);
+        --tile-bg: rgba(255, 255, 255, 0.02);
+        --tile-weekly-bg: rgba(255, 255, 255, 0.03);
+        --tile-border: rgba(255, 255, 255, 0.06);
+        --tile-weekly-border: rgba(255, 255, 255, 0.1);
+        --hover-bg: rgba(255, 255, 255, 0.07);
+        --hover-border: rgba(255, 255, 255, 0.24);
+        --switch-off: rgba(255, 255, 255, 0.16);
+        --dial-arc: #f3f4f6;
+        --dial-track: rgba(255, 255, 255, 0.13);
+        --dial-zone: rgba(255, 255, 255, 0.26);
+        --dial-zone-over: rgba(248, 113, 113, 0.55);
+        --dial-tick-major: rgba(255, 255, 255, 0.45);
+        --dial-tick-minor: rgba(255, 255, 255, 0.18);
+        --dial-tick-label: rgba(156, 163, 175, 0.85);
+        --dot-empty: rgba(255, 255, 255, 0.14);
+        --cell-empty: rgba(255, 255, 255, 0.065);
+        --cell-stroke: rgba(255, 255, 255, 0.72);
+        --stripe-gap: #141820;
+        --skel-base: rgba(255, 255, 255, 0.04);
+        --skel-hi: rgba(255, 255, 255, 0.095);
+        --skel-arc-track: rgba(255, 255, 255, 0.09);
+        --skel-arc-sweep: rgba(255, 255, 255, 0.32);
+        --loader-track: rgba(255, 255, 255, 0.05);
+        --loader-bar: rgba(147, 197, 253, 0.85);
         --radius: 9px;
+      }
+      html[data-theme="light"] {
+        --claude-fg: #c2410c;
+        --claude-bg: rgba(217, 119, 87, 0.13);
+        --claude-border: rgba(217, 119, 87, 0.42);
+        --codex-fg: #047857;
+        --codex-bg: rgba(16, 185, 129, 0.12);
+        --codex-border: rgba(16, 185, 129, 0.42);
+        --gemini-fg: #4338ca;
+        --gemini-bg: rgba(99, 102, 241, 0.12);
+        --gemini-border: rgba(99, 102, 241, 0.42);
+        --ok-fg: #15803d;
+        --ok-bg: rgba(22, 163, 74, 0.11);
+        --warn-fg: #b45309;
+        --warn-bg: rgba(217, 119, 6, 0.12);
+        --danger-fg: #dc2626;
+        --danger-bg: rgba(220, 38, 38, 0.10);
+        --accent-fg: #2563eb;
+        --accent-bg: rgba(37, 99, 235, 0.10);
+        --info-fg: #0369a1;
+        --info-bg: rgba(2, 132, 199, 0.10);
+        --info-border: rgba(2, 132, 199, 0.34);
+        --tile-bg: rgba(15, 23, 42, 0.02);
+        --tile-weekly-bg: rgba(15, 23, 42, 0.028);
+        --tile-border: rgba(15, 23, 42, 0.09);
+        --tile-weekly-border: rgba(15, 23, 42, 0.13);
+        --hover-bg: rgba(15, 23, 42, 0.05);
+        --hover-border: rgba(15, 23, 42, 0.22);
+        --switch-off: rgba(15, 23, 42, 0.20);
+        --dial-arc: #111827;
+        --dial-track: rgba(15, 23, 42, 0.11);
+        --dial-zone: rgba(15, 23, 42, 0.24);
+        --dial-zone-over: rgba(220, 38, 38, 0.50);
+        --dial-tick-major: rgba(15, 23, 42, 0.42);
+        --dial-tick-minor: rgba(15, 23, 42, 0.18);
+        --dial-tick-label: rgba(71, 85, 105, 0.90);
+        --dot-empty: rgba(15, 23, 42, 0.16);
+        --cell-empty: rgba(15, 23, 42, 0.075);
+        --cell-stroke: rgba(15, 23, 42, 0.45);
+        --stripe-gap: #ffffff;
+        --skel-base: rgba(15, 23, 42, 0.05);
+        --skel-hi: rgba(15, 23, 42, 0.11);
+        --skel-arc-track: rgba(15, 23, 42, 0.10);
+        --skel-arc-sweep: rgba(15, 23, 42, 0.30);
+        --loader-track: rgba(15, 23, 42, 0.06);
+        --loader-bar: rgba(37, 99, 235, 0.75);
       }
       * { box-sizing: border-box; }
       body {
@@ -149,7 +224,7 @@
         width: 30px;
         height: 16px;
         border-radius: 999px;
-        background: rgba(255,255,255,0.16);
+        background: var(--switch-off);
         position: relative;
         transition: background 0.14s;
       }
@@ -195,7 +270,7 @@
         white-space: nowrap;
         max-width: 100%;
       }
-      .name-btn:hover { background: rgba(255,255,255,0.07); border: none; }
+      .name-btn:hover { background: var(--hover-bg); border: none; }
 
       .section-title {
         font-size: 11px;
@@ -220,12 +295,12 @@
         gap: 4px;
         transition: background 0.12s, border-color 0.12s, opacity 0.12s;
       }
-      button:hover:not(:disabled) { border-color: rgba(255,255,255,0.24); background: rgba(255,255,255,0.08); }
+      button:hover:not(:disabled) { border-color: var(--hover-border); background: var(--hover-bg); }
       button:disabled { opacity: 0.45; cursor: not-allowed; }
       button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
       button.primary:hover:not(:disabled) { filter: brightness(1.1); }
       button.ghost { background: transparent; border-color: transparent; color: var(--muted); padding: 3px 6px; }
-      button.ghost:hover:not(:disabled) { color: var(--fg); background: rgba(255,255,255,0.06); }
+      button.ghost:hover:not(:disabled) { color: var(--fg); background: var(--hover-bg); }
       button.sm { padding: 3px 8px; font-size: 11px; }
       button.xs { padding: 1.5px 6px; font-size: 10.5px; }
       button.danger { color: var(--danger-fg); border-color: rgba(239,68,68,0.35); }
@@ -237,7 +312,7 @@
         justify-content: center;
         font-size: 13px;
       }
-      button.icon-btn.active { border-color: var(--accent); color: #60a5fa; background: rgba(59,130,246,0.14); }
+      button.icon-btn.active { border-color: var(--accent); color: var(--accent-fg); background: var(--accent-bg); }
 
       .gauge-grid {
         display: flex;
@@ -257,14 +332,14 @@
         min-width: 92px;
         padding: 6px 6px 7px;
         border-radius: 8px;
-        background: rgba(255, 255, 255, 0.02);
-        border: 1px solid rgba(255, 255, 255, 0.06);
+        background: var(--tile-bg);
+        border: 1px solid var(--tile-border);
       }
       .gauge-cell.weekly {
         flex: 1.35 1 138px;
         min-width: 128px;
-        background: rgba(255, 255, 255, 0.03);
-        border-color: rgba(255, 255, 255, 0.1);
+        background: var(--tile-weekly-bg);
+        border-color: var(--tile-weekly-border);
       }
       .gauge-cell.weekly.ok {
         border-color: rgba(34, 197, 94, 0.36);
@@ -410,14 +485,14 @@
         right: 0;
         height: 2px;
         overflow: hidden;
-        background: rgba(255, 255, 255, 0.05);
+        background: var(--loader-track);
         z-index: 50;
         pointer-events: none;
       }
       .top-loader-bar {
         width: 38%;
         height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(147, 197, 253, 0.85), transparent);
+        background: linear-gradient(90deg, transparent, var(--loader-bar), transparent);
         animation: loaderSlide 1.25s ease-in-out infinite;
       }
       @keyframes loaderSlide {
@@ -428,9 +503,9 @@
         border-radius: 6px;
         background: linear-gradient(
           90deg,
-          rgba(255, 255, 255, 0.04) 25%,
-          rgba(255, 255, 255, 0.095) 50%,
-          rgba(255, 255, 255, 0.04) 75%
+          var(--skel-base) 25%,
+          var(--skel-hi) 50%,
+          var(--skel-base) 75%
         );
         background-size: 220% 100%;
         animation: skelShimmer 1.5s ease-in-out infinite;
@@ -473,7 +548,7 @@
       .intel-pill:hover { filter: brightness(1.12); }
       .intel-pill.ok { color: var(--ok-fg); background: var(--ok-bg); border-color: rgba(34, 197, 94, 0.38); }
       .intel-pill.warn { color: var(--warn-fg); background: var(--warn-bg); border-color: rgba(245, 158, 11, 0.38); }
-      .intel-pill.info { color: #7dd3fc; background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.38); }
+      .intel-pill.info { color: var(--info-fg); background: var(--info-bg); border-color: var(--info-border); }
 
       .prog-grid {
         display: grid;
@@ -505,11 +580,11 @@
       }
       .prog-callout.ok { background: var(--ok-bg); border-color: rgba(34, 197, 94, 0.35); }
       .prog-callout.warn { background: var(--warn-bg); border-color: rgba(245, 158, 11, 0.35); }
-      .prog-callout.info { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.35); }
+      .prog-callout.info { background: var(--info-bg); border-color: var(--info-border); }
       .prog-main { font-size: 12.5px; font-weight: 750; color: var(--fg); }
       .prog-callout.ok .prog-main { color: var(--ok-fg); }
       .prog-callout.warn .prog-main { color: var(--warn-fg); }
-      .prog-callout.info .prog-main { color: #7dd3fc; }
+      .prog-callout.info .prog-main { color: var(--info-fg); }
       .prog-stats {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -522,7 +597,7 @@
       .prog-stat-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
       .heatmap-box {
-        background: rgba(255, 255, 255, 0.02);
+        background: var(--tile-bg);
         border: 1px solid var(--border);
         border-radius: 7px;
         padding: 7px 8px 6px;
@@ -547,7 +622,7 @@
         height: 8px;
         border-radius: 2px;
         display: inline-block;
-        border: 1px solid rgba(255, 255, 255, 0.16);
+        border: 1px solid var(--tile-weekly-border);
       }
 
       /* Main page minimal braille reset strip */
@@ -575,7 +650,7 @@
         padding: 2px 3px;
         transition: background 0.12s;
       }
-      .braille-col:hover { background: rgba(255, 255, 255, 0.03); }
+      .braille-col:hover { background: var(--hover-bg); }
       .braille-head {
         display: flex;
         align-items: center;
@@ -1089,14 +1164,14 @@
         if (tone === 'danger') return 'var(--danger-fg)'
         if (tone === 'warn') return 'var(--warn-fg)'
         if (tone === 'ok') return 'var(--ok-fg)'
-        return '#f3f4f6'
+        return 'var(--dial-arc)'
       }
 
       function gaugeZoneColorForTone(tone) {
-        if (tone === 'danger') return 'rgba(248, 113, 113, 0.7)'
-        if (tone === 'warn') return 'rgba(251, 191, 36, 0.65)'
-        if (tone === 'ok') return 'rgba(74, 222, 128, 0.48)'
-        return 'rgba(255, 255, 255, 0.28)'
+        if (tone === 'danger') return 'var(--dial-zone-over)'
+        if (tone === 'warn') return 'rgba(217, 119, 6, 0.55)'
+        if (tone === 'ok') return 'rgba(34, 197, 94, 0.45)'
+        return 'var(--dial-zone)'
       }
 
       function renderHeroGaugeSvg(pct, label, sublabel, tone, elapsedPct = null) {
@@ -1122,13 +1197,13 @@
 
         const stroke = gaugeStrokeColorForTone(tone)
         const isOverTarget = hasTarget && clamped > clampedElapsed
-        const zoneStroke = isOverTarget ? 'rgba(248, 113, 113, 0.55)' : 'rgba(255, 255, 255, 0.26)'
+        const zoneStroke = isOverTarget ? 'var(--dial-zone-over)' : 'var(--dial-zone)'
 
         // Split main arc: base portion (0 -> min(used, target)) + red overshoot portion (target -> used)
         const baseEndDeg = hasTarget ? Math.min(valueDeg, targetDeg) : valueDeg
         const baseValD = baseEndDeg > startDeg + 0.1 ? describeArc(cx, cy, r, startDeg, baseEndDeg) : ''
         const overValD = isOverTarget ? describeArc(cx, cy, r, targetDeg, valueDeg) : ''
-        const baseArcColor = tone === 'ok' ? 'var(--ok-fg)' : '#f3f4f6'
+        const baseArcColor = tone === 'ok' ? 'var(--ok-fg)' : 'var(--dial-arc)'
 
         // Major & minor ticks (gauge-ui.dev style)
         let ticksSvg = ''
@@ -1137,16 +1212,16 @@
           const isMajor = v % 20 === 0
           const pOut = polarPoint(cx, cy, 46.5, deg)
           const pIn = polarPoint(cx, cy, isMajor ? 41.5 : 44, deg)
-          ticksSvg += `<line x1="${pOut.x.toFixed(2)}" y1="${pOut.y.toFixed(2)}" x2="${pIn.x.toFixed(2)}" y2="${pIn.y.toFixed(2)}" stroke="${isMajor ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.18)'}" stroke-width="${isMajor ? 1.3 : 0.9}" />`
+          ticksSvg += `<line x1="${pOut.x.toFixed(2)}" y1="${pOut.y.toFixed(2)}" x2="${pIn.x.toFixed(2)}" y2="${pIn.y.toFixed(2)}" stroke="${isMajor ? 'var(--dial-tick-major)' : 'var(--dial-tick-minor)'}" stroke-width="${isMajor ? 1.3 : 0.9}" />`
           if (isMajor) {
             const pLbl = polarPoint(cx, cy, 33.5, deg)
-            ticksSvg += `<text x="${pLbl.x.toFixed(2)}" y="${pLbl.y.toFixed(2)}" text-anchor="middle" dominant-baseline="central" fill="rgba(156,163,175,0.85)" font-size="7.2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${v}</text>`
+            ticksSvg += `<text x="${pLbl.x.toFixed(2)}" y="${pLbl.y.toFixed(2)}" text-anchor="middle" dominant-baseline="central" fill="var(--dial-tick-label)" font-size="7.2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${v}</text>`
           }
         }
 
         return `
           <svg class="gauge-svg hero" viewBox="0 0 140 132" role="img" aria-label="${esc(label)}: ${Math.round(clamped)}% used">
-            <path d="${trackD}" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="8.5" stroke-linecap="butt" />
+            <path d="${trackD}" fill="none" stroke="var(--dial-track)" stroke-width="8.5" stroke-linecap="butt" />
             ${zoneD ? `<path d="${zoneD}" fill="none" stroke="${zoneStroke}" stroke-width="2" stroke-linecap="butt" />` : ''}
             ${baseValD ? `<path d="${baseValD}" fill="none" stroke="${baseArcColor}" stroke-width="8.5" stroke-linecap="butt" />` : ''}
             ${overValD ? `<path d="${overValD}" fill="none" stroke="var(--danger-fg)" stroke-width="8.5" stroke-linecap="butt" />` : ''}
@@ -1174,7 +1249,7 @@
 
         return `
           <svg class="gauge-svg compact" viewBox="0 0 100 94" role="img" aria-label="${esc(label)}: ${Math.round(clamped)}% used">
-            <path d="${trackD}" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="7.2" stroke-linecap="butt" />
+            <path d="${trackD}" fill="none" stroke="var(--dial-track)" stroke-width="7.2" stroke-linecap="butt" />
             <path d="${zoneD}" fill="none" stroke="${zoneStroke}" stroke-width="2" stroke-linecap="butt" />
             ${valD ? `<path d="${valD}" fill="none" stroke="${stroke}" stroke-width="7.2" stroke-linecap="butt" />` : ''}
             <text x="${cx}" y="${cy - 3}" text-anchor="middle" dominant-baseline="central" fill="${stroke}" font-size="18.5" font-weight="750" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" letter-spacing="-0.5">${Math.round(clamped)}</text>
@@ -1531,12 +1606,12 @@
             const y = (topPad + row * step).toFixed(1)
 
             if (!entry) {
-              cellsSvg += `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2.4" fill="rgba(255,255,255,0.065)"><title>${esc(tipDateFmt.format(d))} · no reset</title></rect>`
+              cellsSvg += `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2.4" fill="var(--cell-empty)"><title>${esc(tipDateFmt.format(d))} · no reset</title></rect>`
             } else {
               const isBanked = entry.resetType === 'banked'
               const isPartial = entry.resetType === 'partial'
               const fill = isBanked ? `url(#${patId})` : isPartial ? `${color}88` : color
-              const stroke = 'rgba(255,255,255,0.72)'
+              const stroke = 'var(--cell-stroke)'
               const excerpt = entry.text ? ` — ${entry.text.replace(/\s+/g, ' ').slice(0, 90)}` : ''
               const tip = `${tipDateFmt.format(d)} · ${entry.resetType} reset${excerpt}`
               const openAttr = entry.sourceUrl ? ` data-open-url="${esc(entry.sourceUrl)}"` : ''
@@ -1563,7 +1638,7 @@
             <svg class="heatmap-svg" viewBox="0 0 ${width.toFixed(1)} ${height.toFixed(1)}" role="img" aria-label="${esc(providerLabel(provider))} reset history heatmap">
               <defs>
                 <pattern id="${patId}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <rect width="4" height="4" fill="#141820" />
+                  <rect width="4" height="4" fill="var(--stripe-gap)" />
                   <rect width="2" height="4" fill="${color}" />
                 </pattern>
               </defs>
@@ -1572,9 +1647,9 @@
               ${cellsSvg}
             </svg>
             <div class="heatmap-legend">
-              <span class="heatmap-legend-item"><span class="heatmap-swatch" style="background:${color}; border-color:rgba(255,255,255,0.6);"></span>full</span>
-              <span class="heatmap-legend-item"><span class="heatmap-swatch" style="background:repeating-linear-gradient(-45deg, ${color}, ${color} 2px, #141820 2px, #141820 4px); border-color:rgba(255,255,255,0.6);"></span>banked</span>
-              <span class="heatmap-legend-item"><span class="heatmap-swatch" style="background:rgba(255,255,255,0.065);"></span>none</span>
+              <span class="heatmap-legend-item"><span class="heatmap-swatch" style="background:${color}; border-color:var(--cell-stroke);"></span>full</span>
+              <span class="heatmap-legend-item"><span class="heatmap-swatch" style="background:repeating-linear-gradient(-45deg, ${color}, ${color} 2px, var(--stripe-gap) 2px, var(--stripe-gap) 4px); border-color:var(--cell-stroke);"></span>banked</span>
+              <span class="heatmap-legend-item"><span class="heatmap-swatch" style="background:var(--cell-empty);"></span>none</span>
             </div>
           </div>
         `
@@ -1803,7 +1878,7 @@
               const m = colDate.getMonth()
               const cx = padX + 2 + col * step
               if (m !== lastMonth && col - lastLabelCol >= 3) {
-                monthsSvg += `<text x="${cx.toFixed(1)}" y="${(gridH + 8).toFixed(1)}" fill="rgba(156,163,175,0.55)" font-size="6.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(monthFmt.format(colDate))}</text>`
+                monthsSvg += `<text x="${cx.toFixed(1)}" y="${(gridH + 8).toFixed(1)}" fill="var(--muted)" opacity="0.72" font-size="6.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(monthFmt.format(colDate))}</text>`
                 lastLabelCol = col
               }
               lastMonth = m
@@ -1815,7 +1890,7 @@
                 const cy = padY + 2 + row * step
                 const entry = byDay.get(localDateKey(d))
                 if (!entry) {
-                  dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="1.15" fill="rgba(255,255,255,0.14)" />`
+                  dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="1.15" fill="var(--dot-empty)" />`
                 } else if (entry.resetType === 'banked') {
                   dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.1" fill="none" stroke="${color}" stroke-width="1.25"><title>${esc(tipDateFmt.format(d))} · banked reset</title></circle>`
                 } else if (entry.resetType === 'partial') {
@@ -1863,8 +1938,8 @@
         const trackD = describeArc(cx, cy, r, 135, 405)
         return `
           <svg class="gauge-svg ${cls}" viewBox="${vb}" aria-hidden="true">
-            <path d="${trackD}" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="${sw}" stroke-linecap="butt" />
-            <path class="skel-arc" d="${trackD}" fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="${sw}" stroke-linecap="butt" />
+            <path d="${trackD}" fill="none" stroke="var(--skel-arc-track)" stroke-width="${sw}" stroke-linecap="butt" />
+            <path class="skel-arc" d="${trackD}" fill="none" stroke="var(--skel-arc-sweep)" stroke-width="${sw}" stroke-linecap="butt" />
           </svg>
         `
       }
@@ -2433,6 +2508,38 @@
           render()
         }
       })
+
+      function syncThemeFromSurface() {
+        const bg = getComputedStyle(document.body).backgroundColor || ''
+        const m = bg.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i)
+        let isLight = false
+        if (m) {
+          const lum = (0.2126 * Number(m[1]) + 0.7152 * Number(m[2]) + 0.0722 * Number(m[3])) / 255
+          isLight = lum > 0.55
+        } else if (window.matchMedia) {
+          isLight = window.matchMedia('(prefers-color-scheme: light)').matches
+        }
+        const next = isLight ? 'light' : 'dark'
+        if (document.documentElement.dataset.theme !== next) {
+          document.documentElement.dataset.theme = next
+        }
+      }
+      syncThemeFromSurface()
+      new MutationObserver(() => syncThemeFromSurface()).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['style', 'class', 'data-theme']
+      })
+      if (document.head) {
+        new MutationObserver(() => syncThemeFromSurface()).observe(document.head, {
+          childList: true,
+          subtree: true,
+          characterData: true
+        })
+      }
+      window.addEventListener('load', syncThemeFromSurface)
+      if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', syncThemeFromSurface)
+      }
 
       render()
       void req('usageMonitor.state', { refresh: false }, 60000)
