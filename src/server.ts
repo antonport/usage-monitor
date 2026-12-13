@@ -73,7 +73,7 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
 }
 
 function asProvider(v: unknown): ProviderKind | null {
-  if (v === 'claude' || v === 'codex' || v === 'gemini') return v
+  if (v === 'claude' || v === 'codex' || v === 'gemini' || v === 'copilot') return v
   return null
 }
 

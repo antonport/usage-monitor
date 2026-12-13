@@ -1,4 +1,4 @@
-export type ProviderKind = 'claude' | 'codex' | 'gemini'
+export type ProviderKind = 'claude' | 'codex' | 'gemini' | 'copilot'
 
 export type StatusTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 
@@ -60,6 +60,7 @@ export type UsageMonitorSnapshot = {
     claude: boolean
     codex: boolean
     agy: boolean
+    gh?: boolean
   }
   mode?: 'local' | 'remote'
   remoteUrl?: string

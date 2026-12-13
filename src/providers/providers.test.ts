@@ -2,6 +2,11 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { extractClaudeCliJsonResult, parseClaudeCliUsageText, parseClaudeUsagePayload } from './claude'
 import { parseCodexRateLimits } from './codex'
+import {
+  parseCopilotJsonCredentials,
+  parseCopilotUserPayload,
+  parseGhHostsYamlToken
+} from './copilot'
 import { parseAgyUsageJson } from './gemini'
 import { parseSiProviderData } from './si-resets'
 
@@ -189,5 +194,112 @@ describe('usage providers parsers', () => {
     assert.equal(parsed.forecast?.claim, 0.8)
     assert.equal(parsed.history.length, 1)
     assert.equal(parsed.history[0]?.sourceUrl, 'https://x.com/thsottiaux/status/123')
+  })
+
+  it('parses GitHub Copilot Pro/Business premium quota snapshots with overage and unlimited chat/completions', () => {
+    const now = Date.parse('2026-12-13T00:00:00.000Z')
+    const parsed = parseCopilotUserPayload(
+      {
+        login: 'antonport',
+        copilot_plan: 'business',
+        access_type_sku: 'copilot_for_business',
+        organization_login_list: ['CONA-app'],
+        quota_reset_date_utc: '2027-01-01T00:00:00.000Z',
+        quota_snapshots: {
+          chat: { unlimited: true, percent_remaining: 100, entitlement: 0, remaining: 0 },
+          completions: { unlimited: true, percent_remaining: 100, entitlement: 0, remaining: 0 },
+          premium_interactions: {
+            unlimited: false,
+            has_quota: true,
+            entitlement: 300,
+            remaining: 75,
+            percent_remaining: 25,
+            overage_count: 5
+          }
+        }
+      },
+      now
+    )
+    assert.equal(parsed.login, 'antonport')
+    assert.equal(parsed.orgName, 'CONA-app')
+    assert.equal(parsed.planType, 'Business')
+    assert.equal(parsed.buckets.length, 1)
+    assert.equal(parsed.buckets[0]!.id, 'copilot-premium')
+    assert.equal(parsed.buckets[0]!.label, 'Premium')
+    assert.equal(parsed.buckets[0]!.window, 'monthly')
+    assert.equal(parsed.buckets[0]!.usedPercent, 75)
+    assert.equal(parsed.buckets[0]!.remainingPercent, 25)
+    assert.equal(parsed.buckets[0]!.resetsAt, Date.parse('2027-01-01T00:00:00.000Z'))
+    assert.match(parsed.extraInfo ?? '', /Premium: 75\/300 left/)
+    assert.match(parsed.extraInfo ?? '', /\+5 premium overage/)
+    assert.match(parsed.extraInfo ?? '', /Chat & Completions unlimited/)
+  })
+
+  it('parses GitHub Copilot Free plan without turning 0-entitlement premium_interactions into a fake 100% gauge', () => {
+    const now = Date.parse('2026-12-13T00:00:00.000Z')
+    const parsed = parseCopilotUserPayload(
+      {
+        login: 'antonport',
+        access_type_sku: 'free_limited_copilot',
+        copilot_plan: 'individual',
+        quota_reset_date_utc: '2027-01-01T00:00:00.000Z',
+        quota_snapshots: {
+          chat: {
+            unlimited: false,
+            has_quota: true,
+            entitlement: 200,
+            remaining: 150,
+            percent_remaining: 75.0
+          },
+          completions: {
+            unlimited: false,
+            has_quota: true,
+            entitlement: 2000,
+            remaining: 1800,
+            percent_remaining: 90.0
+          },
+          premium_interactions: {
+            unlimited: false,
+            has_quota: false,
+            entitlement: 0,
+            remaining: 0,
+            percent_remaining: 0.0
+          }
+        }
+      },
+      now
+    )
+    assert.equal(parsed.planType, 'Free')
+    assert.equal(parsed.buckets.length, 2)
+    assert.equal(parsed.buckets[0]!.label, 'Chat')
+    assert.equal(parsed.buckets[0]!.usedPercent, 25)
+    assert.equal(parsed.buckets[1]!.label, 'Completions')
+    assert.equal(parsed.buckets[1]!.usedPercent, 10)
+    assert.equal(parsed.extraInfo, 'Chat: 150/200 left · Completions: 1800/2000 left')
+  })
+
+  it('parses gh hosts.yml and github-copilot apps.json credentials cleanly', () => {
+    const yaml = [
+      'github.com:',
+      '    users:',
+      '        antonport:',
+      '            oauth_token: gho_nested123',
+      '    git_protocol: https',
+      '    oauth_token: gho_top456',
+      '    user: antonport'
+    ].join('\n')
+    const fromYaml = parseGhHostsYamlToken(yaml)
+    assert.equal(fromYaml.token, 'gho_top456')
+    assert.equal(fromYaml.login, 'antonport')
+
+    const appsJson = JSON.stringify({
+      'github.com:Iv1.b507a08c87ecfe98': {
+        user: 'antonport',
+        oauth_token: 'ghu_copilot789'
+      }
+    })
+    const fromApps = parseCopilotJsonCredentials(appsJson)
+    assert.equal(fromApps?.token, 'ghu_copilot789')
+    assert.equal(fromApps?.login, 'antonport')
   })
 })

@@ -122,7 +122,7 @@ async function fetchSnapshot(
         statusText: 'Usage: Offline',
         statusTone: 'danger',
         accounts: [],
-        cliStatus: { claude: false, codex: false, agy: false },
+        cliStatus: { claude: false, codex: false, agy: false, gh: false },
         mode: 'remote',
         remoteUrl: remote.url,
         remoteConnected: false,
@@ -157,6 +157,9 @@ function formatLocalResetShort(resetsAt: number, now = Date.now()): string {
   }).format(d)
   if (dayDiff === 0) return `Today ${timeStr}`
   if (dayDiff === 1) return `Tmrw ${timeStr}`
+  if (dayDiff > 6) {
+    return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(d)
+  }
   const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(d)
   return `${weekday} ${timeStr}`
 }
@@ -171,7 +174,7 @@ async function syncStatusBar(orca: OrcaWorkerApi, snap: UsageMonitorSnapshot): P
         const summary = acc.buckets
           .map((b) => {
             const when =
-              b.window === 'weekly' && b.resetsAt
+              (b.window === 'weekly' || b.window === 'monthly') && b.resetsAt
                 ? `resets ${formatLocalResetShort(b.resetsAt, now)}${b.resetLabel ? ` (${b.resetLabel})` : ''}`
                 : b.resetLabel
             return `${b.label}: ${b.usedPercent}% used${when ? ` · ${when}` : ''}`
@@ -377,7 +380,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
       return {
         fetchedAt: Date.now(),
-        providers: { claude: null, codex: null, gemini: null },
+        providers: { claude: null, codex: null, gemini: null, copilot: null },
         error: 'Could not reach si-resets.com.'
       }
     }

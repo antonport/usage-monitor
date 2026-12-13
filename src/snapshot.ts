@@ -9,6 +9,7 @@ import {
 import { getLoginSession } from './login-manager'
 import { fetchClaudeAccountUsage, formatResetCountdown } from './providers/claude'
 import { fetchCodexAccountUsage } from './providers/codex'
+import { fetchCopilotAccountUsage } from './providers/copilot'
 import { fetchGeminiAccountUsage } from './providers/gemini'
 import type {
   AccountSlotConfig,
@@ -21,7 +22,8 @@ import type {
 const TTL_BY_PROVIDER_MS: Record<ProviderKind, number> = {
   claude: 5 * 60_000, // Anthropic /api/oauth/usage has a strict rate limit
   codex: 2 * 60_000,
-  gemini: 2 * 60_000
+  gemini: 2 * 60_000,
+  copilot: 2 * 60_000
 }
 
 type CacheEntry = {
@@ -122,6 +124,8 @@ async function fetchSingleAccount(
     fresh = await fetchClaudeAccountUsage(slot, profileDir)
   } else if (slot.provider === 'codex') {
     fresh = await fetchCodexAccountUsage(slot, profileDir)
+  } else if (slot.provider === 'copilot') {
+    fresh = await fetchCopilotAccountUsage(slot, profileDir)
   } else {
     fresh = await fetchGeminiAccountUsage(slot, profileDir)
   }
@@ -192,7 +196,13 @@ function shortLabelForStatus(acc: AccountUsageSnapshot): string {
     if (first && first.length <= 7) return first
     return cleaned.slice(0, 6)
   }
-  return acc.provider === 'claude' ? 'C' : acc.provider === 'codex' ? 'X' : 'G'
+  return acc.provider === 'claude'
+    ? 'C'
+    : acc.provider === 'codex'
+      ? 'X'
+      : acc.provider === 'copilot'
+        ? 'GH'
+        : 'G'
 }
 
 export function computeStatusBar(accounts: readonly AccountUsageSnapshot[]): {
@@ -214,6 +224,7 @@ export function computeStatusBar(accounts: readonly AccountUsageSnapshot[]): {
     const prefix = shortLabelForStatus(acc)
     const b5h = acc.buckets.find((b) => b.window === '5h')
     const bWk = acc.buckets.find((b) => b.window === 'weekly')
+    const bMo = acc.buckets.find((b) => b.window === 'monthly')
     for (const b of acc.buckets) {
       if (b.usedPercent > maxUsed) maxUsed = b.usedPercent
     }
@@ -222,6 +233,8 @@ export function computeStatusBar(accounts: readonly AccountUsageSnapshot[]): {
       parts.push(`${prefix} ${b5h.usedPercent}/${bWk.usedPercent}%`)
     } else if (bWk) {
       parts.push(`${prefix} ${bWk.usedPercent}%`)
+    } else if (bMo) {
+      parts.push(`${prefix} ${bMo.usedPercent}%`)
     } else if (b5h) {
       parts.push(`${prefix} ${b5h.usedPercent}%`)
     }
@@ -260,7 +273,8 @@ export async function buildUsageSnapshot(
     cliStatus: {
       claude: Boolean(resolveCliBinary('claude')),
       codex: Boolean(resolveCliBinary('codex')),
-      agy: Boolean(resolveCliBinary('agy'))
+      agy: Boolean(resolveCliBinary('agy')),
+      gh: Boolean(resolveCliBinary('gh'))
     }
   }
 }

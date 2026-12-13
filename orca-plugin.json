@@ -3,7 +3,7 @@
   "id": "usage-monitor",
   "name": "Usage Monitor",
   "version": "0.1.0",
-  "description": "Independent multi-account AI quota & usage dashboard for Anthropic (Claude), OpenAI Codex, and Google Gemini / Antigravity (via agy usage), with isolated per-account logins and remote Orca server support.",
+  "description": "Independent multi-account AI quota & usage dashboard for Anthropic (Claude), OpenAI Codex, Google Gemini / Antigravity (via agy usage), and GitHub Copilot, with isolated per-account logins and remote Orca server support.",
   "engines": {
     "orca": ">=1.4.248"
   },
@@ -25,7 +25,7 @@
         "text": "Usage: —",
         "icon": "bar-chart-3",
         "tone": "neutral",
-        "tooltip": "Usage Monitor — click to refresh Anthropic, Codex, and Gemini quotas",
+        "tooltip": "Usage Monitor — click to refresh Anthropic, Codex, Gemini, and GitHub Copilot quotas",
         "command": "usageMonitor.refresh"
       }
     ],

@@ -1,7 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveCliBinary } from './config-store'
+import { readCopilotProfileToken } from './providers/copilot'
 import type { AccountSlotConfig, LoginSessionState } from './types'
 
 const SESSION_TIMEOUT_MS = 10 * 60 * 1000
@@ -19,6 +20,17 @@ export function extractCodexDeviceAuth(raw: string): { authUrl: string | null; d
   return {
     authUrl: urlMatch ? urlMatch[1].replace(/[.,;)]+$/, '') : null,
     deviceCode: codeMatch ? codeMatch[1] : null
+  }
+}
+
+export function extractGitHubDeviceAuth(raw: string): { authUrl: string | null; deviceCode: string | null } {
+  const clean = stripAnsi(raw)
+  const urlMatch = /(https:\/\/github\.com\/login\/device\S*)/.exec(clean)
+  const codeMatch = /(?:one-time code:\s*|code:\s*)([A-Z0-9]{4}-[A-Z0-9]{4})\b/i.exec(clean)
+    ?? /\b([A-F0-9]{4}-[A-F0-9]{4})\b/.exec(clean)
+  return {
+    authUrl: urlMatch ? urlMatch[1].replace(/[.,;)]+$/, '') : null,
+    deviceCode: codeMatch ? codeMatch[1].toUpperCase() : null
   }
 }
 
@@ -120,6 +132,7 @@ type ActiveLoginHandle = {
   tokenWatcher: ReturnType<typeof setInterval> | null
   outputBuffer: string
   sentAgyEnter: boolean
+  sentGhEnter: boolean
 }
 
 const activeSessions = new Map<string, ActiveLoginHandle>()
@@ -171,7 +184,7 @@ export async function startLoginSession(params: {
     status: 'starting',
     authUrl: null,
     deviceCode: null,
-    needsCodePaste: slot.provider !== 'codex',
+    needsCodePaste: slot.provider !== 'codex' && slot.provider !== 'copilot',
     message: 'Starting login flow…',
     startedAt: Date.now()
   }
@@ -205,6 +218,45 @@ export async function startLoginSession(params: {
         BROWSER: 'true'
       }
     })
+  } else if (slot.provider === 'copilot') {
+    const ghBin = resolveCliBinary('gh')
+    if (!ghBin) {
+      throw new Error('GitHub CLI (`gh`) not found on this host. Install `gh` or use Copy Host Login.')
+    }
+    // Clear previous slot tokens before a fresh interactive sign-in
+    rmSync(join(profileDir, 'auth.json'), { force: true })
+    rmSync(join(profileDir, 'hosts.yml'), { force: true })
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      GH_CONFIG_DIR: profileDir,
+      BROWSER: 'true'
+    }
+    delete env.GH_TOKEN
+    delete env.GITHUB_TOKEN
+    delete env.GH_ENTERPRISE_TOKEN
+    delete env.GITHUB_ENTERPRISE_TOKEN
+    child = spawn(
+      'python3',
+      [
+        '-u',
+        '-c',
+        PYTHON_PTY_BRIDGE,
+        ghBin,
+        'auth',
+        'login',
+        '-h',
+        'github.com',
+        '-p',
+        'https',
+        '-w',
+        '--clipboard=false',
+        '--insecure-storage'
+      ],
+      {
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env
+      }
+    )
   } else {
     const agyBin = resolveCliBinary('agy')
     if (!agyBin) {
@@ -239,7 +291,8 @@ export async function startLoginSession(params: {
     timeout,
     tokenWatcher: null,
     outputBuffer: '',
-    sentAgyEnter: false
+    sentAgyEnter: false,
+    sentGhEnter: false
   }
   activeSessions.set(slot.id, handle)
 
@@ -290,6 +343,25 @@ export async function startLoginSession(params: {
         handle.state.status = 'awaiting_browser'
         handle.state.message = 'Open the link in your browser and enter the one-time code.'
       }
+    } else if (slot.provider === 'copilot') {
+      const clean = stripAnsi(handle.outputBuffer)
+      const parsed = extractGitHubDeviceAuth(handle.outputBuffer)
+      if (parsed.authUrl) handle.state.authUrl = parsed.authUrl
+      if (parsed.deviceCode) handle.state.deviceCode = parsed.deviceCode
+      if (!handle.sentGhEnter && /Press Enter/i.test(clean)) {
+        handle.sentGhEnter = true
+        setTimeout(() => {
+          try {
+            child.stdin?.write('\r')
+          } catch {
+            // ignore
+          }
+        }, 200)
+      }
+      if (handle.state.authUrl && handle.state.deviceCode) {
+        handle.state.status = 'awaiting_browser'
+        handle.state.message = 'Open github.com/login/device and enter the one-time code.'
+      }
     } else if (slot.provider === 'claude') {
       const url = extractClaudeAuthUrl(handle.outputBuffer)
       if (url) {
@@ -329,7 +401,8 @@ export async function startLoginSession(params: {
       (slot.provider === 'claude' && existsSync(join(profileDir, '.credentials.json'))) ||
       (slot.provider === 'codex' && existsSync(join(profileDir, 'auth.json'))) ||
       (slot.provider === 'gemini' &&
-        existsSync(join(profileDir, '.gemini', 'antigravity-cli', 'antigravity-oauth-token')))
+        existsSync(join(profileDir, '.gemini', 'antigravity-cli', 'antigravity-oauth-token'))) ||
+      (slot.provider === 'copilot' && Boolean(readCopilotProfileToken(profileDir)))
     if (code === 0 || credExists) {
       finishSuccess('Signed in! Fetching quota…')
     } else {

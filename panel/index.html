@@ -25,6 +25,10 @@
         --gemini-fg: #a5b4fc;
         --gemini-bg: rgba(99, 102, 241, 0.2);
         --gemini-border: rgba(99, 102, 241, 0.55);
+        --copilot: #38bdf8;
+        --copilot-fg: #7dd3fc;
+        --copilot-bg: rgba(56, 189, 248, 0.18);
+        --copilot-border: rgba(56, 189, 248, 0.5);
         --ok: #22c55e;
         --ok-fg: #4ade80;
         --ok-bg: rgba(34, 197, 94, 0.14);
@@ -75,6 +79,9 @@
         --gemini-fg: #4338ca;
         --gemini-bg: rgba(99, 102, 241, 0.12);
         --gemini-border: rgba(99, 102, 241, 0.42);
+        --copilot-fg: #0369a1;
+        --copilot-bg: rgba(14, 165, 233, 0.12);
+        --copilot-border: rgba(14, 165, 233, 0.42);
         --ok-fg: #15803d;
         --ok-bg: rgba(22, 163, 74, 0.11);
         --warn-fg: #b45309;
@@ -152,6 +159,7 @@
       .badge.claude { color: var(--claude-fg); background: var(--claude-bg); border-color: var(--claude-border); }
       .badge.codex { color: var(--codex-fg); background: var(--codex-bg); border-color: var(--codex-border); }
       .badge.gemini { color: var(--gemini-fg); background: var(--gemini-bg); border-color: var(--gemini-border); }
+      .badge.copilot { color: var(--copilot-fg); background: var(--copilot-bg); border-color: var(--copilot-border); }
 
       .provider-logo {
         width: 34px;
@@ -168,6 +176,7 @@
       .provider-logo.claude { color: var(--claude-fg); background: var(--claude-bg); border-color: var(--claude-border); }
       .provider-logo.codex { color: var(--codex-fg); background: var(--codex-bg); border-color: var(--codex-border); }
       .provider-logo.gemini { color: var(--gemini-fg); background: var(--gemini-bg); border-color: var(--gemini-border); }
+      .provider-logo.copilot { color: var(--copilot-fg); background: var(--copilot-bg); border-color: var(--copilot-border); }
       .provider-logo.sm { width: 26px; height: 26px; border-radius: 7px; }
       .provider-logo.sm svg { width: 16px; height: 16px; }
 
@@ -746,6 +755,7 @@
       function providerLabel(p) {
         if (p === 'claude') return 'Claude'
         if (p === 'codex') return 'Codex'
+        if (p === 'copilot') return 'GitHub Copilot'
         return 'Gemini'
       }
 
@@ -757,6 +767,10 @@
         if (p === 'codex') {
           // OpenAI / Codex hexagonal knot mark
           return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07zM13.26 22.43a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.79.79 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5zM3.6 18.3a4.47 4.47 0 0 1-.54-3.01l.14.09 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06L9.74 19.95a4.5 4.5 0 0 1-6.14-1.65zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9zm16.6 3.86L13.1 8.36l2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.67a.79.79 0 0 0-.4-.66zm2.01-3.02l-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86L6.29 11.7a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08L8.7 5.46a.79.79 0 0 0-.39.68zm1.1-2.37l2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5z"/></svg>`
+        }
+        if (p === 'copilot') {
+          // GitHub Copilot visor/goggles mark
+          return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.5c-3.9 0-6.8 1.5-7.8 4.5-.9.3-1.7 1.1-1.7 2.2v3.3c0 1.4 1 2.4 2.3 2.6.8 2.4 3.5 3.9 7.2 3.9s6.4-1.5 7.2-3.9c1.3-.2 2.3-1.2 2.3-2.6v-3.3c0-1.1-.8-1.9-1.7-2.2-1-3-3.9-4.5-7.8-4.5zm-4.2 5.4h2.5c.8 0 1.4.6 1.4 1.4v3.4c0 .8-.6 1.4-1.4 1.4H7.8c-.8 0-1.4-.6-1.4-1.4v-3.4c0-.8.6-1.4 1.4-1.4zm6 0h2.5c.8 0 1.4.6 1.4 1.4v3.4c0 .8-.6 1.4-1.4 1.4h-2.5c-.8 0-1.4-.6-1.4-1.4v-3.4c0-.8.6-1.4 1.4-1.4zm-4.8 1.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2zm6 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></svg>`
         }
         // Google Gemini 4-point star mark
         return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5c.6 5.6 4.9 9.9 10.5 10.5-5.6.6-9.9 4.9-10.5 10.5-.6-5.6-4.9-9.9-10.5-10.5C7.1 11.4 11.4 7.1 12 1.5z"/></svg>`
@@ -1032,6 +1046,7 @@
                 <option value="claude" ${drafts.newProvider === 'claude' ? 'selected' : ''}>Anthropic (Claude)</option>
                 <option value="codex" ${drafts.newProvider === 'codex' ? 'selected' : ''}>OpenAI Codex</option>
                 <option value="gemini" ${drafts.newProvider === 'gemini' ? 'selected' : ''}>Google Gemini / Antigravity (agy)</option>
+                <option value="copilot" ${drafts.newProvider === 'copilot' ? 'selected' : ''}>GitHub Copilot</option>
               </select>
             </label>
             <label class="field">
@@ -1122,6 +1137,27 @@
       }
 
       const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+      const MONTH_MS = 30 * 24 * 60 * 60 * 1000
+
+      function periodSpanMsForBucket(bucket) {
+        if (bucket.window === 'monthly' && bucket.resetsAt && Number.isFinite(bucket.resetsAt)) {
+          const end = new Date(bucket.resetsAt)
+          const prev = new Date(
+            Date.UTC(
+              end.getUTCFullYear(),
+              end.getUTCMonth() - 1,
+              end.getUTCDate(),
+              end.getUTCHours(),
+              end.getUTCMinutes(),
+              end.getUTCSeconds()
+            )
+          )
+          const span = end.getTime() - prev.getTime()
+          if (span >= 27 * 86400000 && span <= 32 * 86400000) return span
+          return MONTH_MS
+        }
+        return WEEK_MS
+      }
 
       function computeWeeklyPace(bucket, now = Date.now()) {
         const used = Math.min(100, Math.max(0, Number(bucket.usedPercent) || 0))
@@ -1129,9 +1165,10 @@
           const fallbackTone = used >= 90 ? 'danger' : used >= 72 ? 'warn' : ''
           return { tone: fallbackTone, elapsedPct: null, sparePct: 0, tag: '' }
         }
+        const spanMs = periodSpanMsForBucket(bucket)
         const timeLeftMs = Math.max(0, bucket.resetsAt - now)
         const timeLeftHours = timeLeftMs / 3600000
-        const elapsedPct = Math.min(100, Math.max(0, ((WEEK_MS - timeLeftMs) / WEEK_MS) * 100))
+        const elapsedPct = Math.min(100, Math.max(0, ((spanMs - timeLeftMs) / spanMs) * 100))
         const sparePct = Math.round(elapsedPct - used)
 
         if (used >= 92 && timeLeftHours > 6) {
@@ -1157,7 +1194,8 @@
           )
           if (geminiOnly.length > 0) list = geminiOnly
         }
-        return [...list].sort((a, b) => (a.window === 'weekly' ? 0 : 1) - (b.window === 'weekly' ? 0 : 1))
+        const rank = (w) => (w === 'weekly' ? 0 : w === 'monthly' ? 1 : 2)
+        return [...list].sort((a, b) => rank(a.window) - rank(b.window))
       }
 
       function gaugeStrokeColorForTone(tone) {
@@ -1268,8 +1306,8 @@
         }).format(new Date(resetsAt))
       }
 
-      function renderBucket(b) {
-        const isWeekly = b.window === 'weekly'
+      function renderBucket(b, idx = 0) {
+        const isHero = b.window === 'weekly' || (b.window === 'monthly' && idx === 0)
         const now = Date.now()
         const cd = b.resetsAt ? fmtCountdownParts(b.resetsAt, now) : null
         const showThirdParty = Boolean(state && state.showGeminiThirdParty)
@@ -1283,7 +1321,7 @@
               .replace(/^7-Day Weekly$/i, 'Weekly')
               .replace(/^Gemini Weekly$/i, 'Weekly')
 
-        if (isWeekly) {
+        if (isHero) {
           const pace = computeWeeklyPace(b, now)
           const fc = pace.tone
           const heroHtml = cd
@@ -1294,9 +1332,10 @@
               ? `<div class="gauge-reset-hero"><span class="gauge-reset-val ${fc}">${esc(b.resetLabel)}</span></div>`
               : ''
           const subLine = b.resetsAt ? fmtResetDateTime(b.resetsAt, now) : ''
+          const periodWord = b.window === 'monthly' ? 'Month' : 'Week'
           const paceTip =
             pace.elapsedPct !== null
-              ? `Week ${Math.round(pace.elapsedPct)}% elapsed · ${b.usedPercent}% used`
+              ? `${periodWord} ${Math.round(pace.elapsedPct)}% elapsed · ${b.usedPercent}% used`
               : ''
           return `
             <div class="gauge-cell weekly ${fc}" title="${esc(paceTip)}">
@@ -1318,7 +1357,11 @@
           : b.resetLabel
             ? `<span class="gauge-foot-sub">${esc(b.resetLabel)}</span>`
             : ''
-        const compactSub = b.resetsAt ? fmtResetTimeOnly(b.resetsAt) : ''
+        const compactSub = b.resetsAt
+          ? b.window === 'monthly'
+            ? new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(b.resetsAt))
+            : fmtResetTimeOnly(b.resetsAt)
+          : ''
 
         return `
           <div class="gauge-cell ${fc}">
@@ -1350,9 +1393,11 @@
           .join(' · ')
 
         const visibleBuckets = visibleBucketsFor(acc)
-        const primaryWeekly = visibleBuckets.find((b) => b.window === 'weekly')
+        const primaryHero =
+          visibleBuckets.find((b) => b.window === 'weekly') ||
+          visibleBuckets.find((b) => b.window === 'monthly')
         const cardPaceTone =
-          acc.status === 'ok' && primaryWeekly ? computeWeeklyPace(primaryWeekly).tone : ''
+          acc.status === 'ok' && primaryHero ? computeWeeklyPace(primaryHero).tone : ''
 
         return `
           <div class="acc-card ${esc(acc.provider)} ${cardPaceTone ? `pace-${cardPaceTone}` : ''}" draggable="${isEditing ? 'false' : 'true'}" data-acc-card="${esc(acc.id)}">
@@ -1393,7 +1438,7 @@
 
             ${
               acc.status === 'ok' && visibleBuckets.length > 0
-                ? `<div class="gauge-grid">${visibleBuckets.map(renderBucket).join('')}</div>`
+                ? `<div class="gauge-grid">${visibleBuckets.map((b, idx) => renderBucket(b, idx)).join('')}</div>`
                 : ''
             }
 
@@ -1416,7 +1461,7 @@
 
       function renderSettingsView() {
         const isRemote = state.mode === 'remote'
-        const cli = state.cliStatus || { claude: false, codex: false, agy: false }
+        const cli = state.cliStatus || { claude: false, codex: false, agy: false, gh: false }
         return `
           <div class="stack">
             <div class="row between">
@@ -1425,6 +1470,7 @@
                 <span class="badge ${cli.claude ? 'ok' : 'danger'}">${providerIcon('claude')}claude</span>
                 <span class="badge ${cli.codex ? 'ok' : 'danger'}">${providerIcon('codex')}codex</span>
                 <span class="badge ${cli.agy ? 'ok' : 'danger'}">${providerIcon('gemini')}agy</span>
+                <span class="badge ${cli.gh ? 'ok' : 'danger'}">${providerIcon('copilot')}gh</span>
               </div>
             </div>
 
@@ -1526,7 +1572,7 @@
             </div>
 
             <div class="muted" style="font-size:10px; line-height:1.45; padding:2px 4px; opacity:0.85;">
-              Independent open-source plugin — not affiliated with or endorsed by Anthropic, OpenAI, Google, or Orca. Quotas are best-effort estimates from your local CLIs; credentials stay on your own host.
+              Independent open-source plugin — not affiliated with or endorsed by Anthropic, OpenAI, Google, GitHub, or Orca. Quotas are best-effort estimates from your local CLIs; credentials stay on your own host.
             </div>
           </div>
         `
@@ -1535,6 +1581,7 @@
       function providerAccentHex(provider) {
         if (provider === 'claude') return '#e88b6b'
         if (provider === 'codex') return '#34d399'
+        if (provider === 'copilot') return '#38bdf8'
         return '#818cf8'
       }
 

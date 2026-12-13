@@ -3,7 +3,8 @@ import { describe, it } from 'node:test'
 import {
   extractAgyAuthUrl,
   extractClaudeAuthUrl,
-  extractCodexDeviceAuth
+  extractCodexDeviceAuth,
+  extractGitHubDeviceAuth
 } from './login-manager'
 
 describe('login-manager URL and device-code extractors', () => {
@@ -38,5 +39,15 @@ describe('login-manager URL and device-code extractors', () => {
       extractAgyAuthUrl(sample),
       'https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=12345&response_type=code&state=abcXYZ'
     )
+  })
+
+  it('extracts GitHub CLI device auth URL and one-time code for Copilot login', () => {
+    const sample = [
+      '! First copy your one-time code: 144F-4164',
+      'Press Enter to open https://github.com/login/device in your browser...'
+    ].join('\n')
+    const parsed = extractGitHubDeviceAuth(sample)
+    assert.equal(parsed.authUrl, 'https://github.com/login/device')
+    assert.equal(parsed.deviceCode, '144F-4164')
   })
 })
