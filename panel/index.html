@@ -854,7 +854,8 @@
       async function req(name, input, timeoutMs = 45000, silent = false) {
         try {
           if (!silent) actionError = null
-          const res = await orca.plugin.request(name, input, { timeoutMs })
+          const safeInput = input === undefined ? undefined : JSON.parse(JSON.stringify(input))
+          const res = await orca.plugin.request(name, safeInput, { timeoutMs })
           if (res && typeof res === 'object' && 'accounts' in res) {
             state = res
             syncLoginPolling()
@@ -2493,11 +2494,14 @@
         if (btnAdd) {
           btnAdd.addEventListener('click', async () => {
             const label = drafts.newLabel.trim() || providerLabel(drafts.newProvider)
-            const res = await req('usageMonitor.addAccount', {
+            const payload = {
               provider: drafts.newProvider,
-              label,
-              emailHint: drafts.newProvider === 'claude' ? drafts.newEmailHint.trim() || undefined : undefined
-            })
+              label
+            }
+            if (drafts.newProvider === 'claude' && drafts.newEmailHint.trim()) {
+              payload.emailHint = drafts.newEmailHint.trim()
+            }
+            const res = await req('usageMonitor.addAccount', payload)
             if (res) {
               drafts.newLabel = ''
               drafts.newEmailHint = ''
