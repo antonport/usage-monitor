@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import {
   chmodSync,
   copyFileSync,
@@ -11,13 +12,15 @@ import {
 } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { parseCopilotJsonCredentials, parseGhHostsYamlToken } from './providers/copilot'
 import type { AccountSlotConfig, ProviderKind } from './types'
 
 export const DEFAULT_ACCOUNTS: AccountSlotConfig[] = [
   { id: 'anthropic-1', provider: 'claude', label: 'Anthropic #1' },
   { id: 'anthropic-2', provider: 'claude', label: 'Anthropic #2' },
   { id: 'codex-1', provider: 'codex', label: 'Codex' },
-  { id: 'gemini-1', provider: 'gemini', label: 'Gemini / Antigravity' }
+  { id: 'gemini-1', provider: 'gemini', label: 'Gemini / Antigravity' },
+  { id: 'copilot-1', provider: 'copilot', label: 'GitHub Copilot' }
 ]
 
 export type UsagePaths = {
@@ -88,7 +91,14 @@ export function loadAccountSlots(paths: UsagePaths): AccountSlotConfig[] {
     const provider = rec.provider
     const label = typeof rec.label === 'string' ? rec.label.trim() : ''
     if (!id || seen.has(id)) continue
-    if (provider !== 'claude' && provider !== 'codex' && provider !== 'gemini') continue
+    if (
+      provider !== 'claude' &&
+      provider !== 'codex' &&
+      provider !== 'gemini' &&
+      provider !== 'copilot'
+    ) {
+      continue
+    }
     seen.add(id)
     slots.push({
       id,
@@ -274,17 +284,117 @@ export function seedProfileFromHost(
     return { seeded: true, detail: `Copied Antigravity OAuth token into isolated profile ${slot.id}.` }
   }
 
+  if (slot.provider === 'copilot') {
+    let token: string | null = null
+    let login: string | null = null
+    let sourceLabel = ''
+
+    const tryJsonFile = (filePath: string, label: string) => {
+      if (token || !existsSync(filePath)) return
+      try {
+        const parsed = parseCopilotJsonCredentials(readFileSync(filePath, 'utf8'))
+        if (parsed?.token) {
+          token = parsed.token
+          login = parsed.login
+          sourceLabel = label
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const tryYamlFile = (filePath: string, label: string) => {
+      if (token || !existsSync(filePath)) return
+      try {
+        const parsed = parseGhHostsYamlToken(readFileSync(filePath, 'utf8'))
+        if (parsed.token) {
+          token = parsed.token
+          login = parsed.login
+          sourceLabel = label
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    if (sourceHint && existsSync(sourceHint)) {
+      if (sourceHint.endsWith('.yml') || sourceHint.endsWith('.yaml')) {
+        tryYamlFile(sourceHint, sourceHint)
+      } else {
+        tryJsonFile(sourceHint, sourceHint)
+      }
+    }
+
+    tryJsonFile(join(home, '.config', 'github-copilot', 'apps.json'), '~/.config/github-copilot/apps.json')
+    tryJsonFile(join(home, '.config', 'github-copilot', 'hosts.json'), '~/.config/github-copilot/hosts.json')
+    tryYamlFile(join(home, '.config', 'gh', 'hosts.yml'), '~/.config/gh/hosts.yml')
+
+    if (!token) {
+      const ghBin = resolveCliBinary('gh')
+      if (ghBin) {
+        const res = spawnSync(ghBin, ['auth', 'token', '--hostname', 'github.com'], {
+          encoding: 'utf8',
+          timeout: 5_000
+        })
+        if (res.status === 0 && res.stdout.trim()) {
+          token = res.stdout.trim()
+          sourceLabel = 'gh auth token'
+          const hostsYml = join(home, '.config', 'gh', 'hosts.yml')
+          if (existsSync(hostsYml)) {
+            try {
+              login = parseGhHostsYamlToken(readFileSync(hostsYml, 'utf8')).login
+            } catch {
+              // optional
+            }
+          }
+        }
+      }
+    }
+
+    if (!token) {
+      return {
+        seeded: false,
+        detail: 'No host GitHub Copilot or `gh` CLI login found. Use Sign In instead.'
+      }
+    }
+
+    // Clear any stale gh hosts.yml in this slot so auth.json is unambiguous
+    rmSync(join(dir, 'hosts.yml'), { force: true })
+    const dest = join(dir, 'auth.json')
+    writeFileSync(
+      dest,
+      JSON.stringify(
+        {
+          accessToken: token,
+          login,
+          source: sourceLabel,
+          createdAt: Date.now()
+        },
+        null,
+        2
+      ) + '\n',
+      { encoding: 'utf8', mode: 0o600 }
+    )
+    chmodSync(dest, 0o600)
+    return {
+      seeded: true,
+      detail: `Copied GitHub credentials (${sourceLabel}) into isolated profile ${slot.id}.`
+    }
+  }
+
   return { seeded: false, detail: 'Unsupported provider.' }
 }
 
-export function resolveCliBinary(name: 'claude' | 'codex' | 'agy'): string | null {
+export function resolveCliBinary(name: 'claude' | 'codex' | 'agy' | 'gh'): string | null {
   const home = homedir()
   const envOverride =
     name === 'claude'
       ? process.env.CLAUDE_BIN
       : name === 'codex'
         ? process.env.CODEX_BIN
-        : process.env.AGY_BIN
+        : name === 'gh'
+          ? process.env.GH_BIN
+          : process.env.AGY_BIN
   const candidates = [
     envOverride?.trim(),
     join(home, '.local', 'bin', name),

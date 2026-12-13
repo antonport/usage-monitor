@@ -14,6 +14,7 @@
     "../src/config-store.ts",
     "../src/providers/claude.ts",
     "../src/providers/codex.ts",
+    "../src/providers/copilot.ts",
     "../src/providers/gemini.ts",
     "../src/login-manager.ts",
     "../src/snapshot.ts",

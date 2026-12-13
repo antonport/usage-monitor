@@ -6,7 +6,9 @@ import type {
   SiResetsSnapshot
 } from '../types'
 
-const TRACKERS: Record<ProviderKind, { name: string; baseUrl: string }> = {
+type TrackedResetProvider = 'claude' | 'codex' | 'gemini'
+
+const TRACKERS: Record<TrackedResetProvider, { name: string; baseUrl: string }> = {
   claude: { name: 'Claude Code Resets', baseUrl: 'https://claude-reset.com' },
   codex: { name: 'Codex Resets', baseUrl: 'https://codex.si-resets.com' },
   gemini: { name: 'Gemini Resets', baseUrl: 'https://gemini-resets.com' }
@@ -80,7 +82,7 @@ function summarizeWatchOrSchedule(val: unknown): string | null {
 }
 
 export function parseSiProviderData(
-  provider: ProviderKind,
+  provider: TrackedResetProvider,
   statusPayload: RawSiStatusResponse | null,
   resetsPayload: RawSiResetsResponse | null
 ): SiProviderResetSummary {
@@ -142,7 +144,7 @@ async function fetchJson<T>(url: string): Promise<T | null> {
   }
 }
 
-async function fetchProviderSummary(provider: ProviderKind): Promise<SiProviderResetSummary | null> {
+async function fetchProviderSummary(provider: TrackedResetProvider): Promise<SiProviderResetSummary | null> {
   const { baseUrl } = TRACKERS[provider]
   const [statusPayload, resetsPayload] = await Promise.all([
     fetchJson<RawSiStatusResponse>(`${baseUrl}/api/v1/status`),
@@ -172,7 +174,7 @@ export async function fetchSiResetsSnapshot(options?: { forceRefresh?: boolean }
       }
       const next: SiResetsSnapshot = {
         fetchedAt: Date.now(),
-        providers: { claude, codex, gemini },
+        providers: { claude, codex, gemini, copilot: null },
         error: anyOk ? null : 'Could not reach si-resets.com trackers.'
       }
       cachedSnapshot = next
