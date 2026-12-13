@@ -63,6 +63,30 @@ describe('usage providers parsers', () => {
     assert.equal(parsed.buckets[1].usedPercent, 98)
   })
 
+  it('parses claude -p /usage lines with intermediate elapsed segments (day X of 7 / Xh Ym of 5h)', () => {
+    const now = Date.parse('2026-12-13T01:30:00Z')
+    const parsed = parseClaudeCliUsageText(
+      [
+        'You are currently using your subscription to power your Claude Code usage',
+        '',
+        'Current session: 65% used · 4h 50m of 5h · resets Dec 13, 1:40am (UTC)',
+        'Current week (all models): 52% used · day 3 of 7 · resets Dec 17, 10pm (UTC)',
+        'Current week (Fable): 25% used · resets Dec 17, 10pm (UTC)'
+      ].join('\n'),
+      now
+    )
+    assert.equal(parsed.buckets.length, 3)
+    assert.equal(parsed.buckets[0]!.id, 'claude-5h')
+    assert.equal(parsed.buckets[0]!.usedPercent, 65)
+    assert.equal(parsed.buckets[0]!.resetLabel, 'in 10m')
+    assert.equal(parsed.buckets[1]!.id, 'claude-weekly')
+    assert.equal(parsed.buckets[1]!.label, '7-Day Weekly')
+    assert.equal(parsed.buckets[1]!.usedPercent, 52)
+    assert.equal(parsed.buckets[1]!.resetsAt, Date.parse('2026-12-17T22:00:00Z'))
+    assert.equal(parsed.buckets[2]!.id, 'claude-weekly-fable')
+    assert.equal(parsed.buckets[2]!.usedPercent, 25)
+  })
+
   it('extracts nested JSON envelope from claude -p --output-format json /usage', () => {
     const stdout =
       '{"is_error":false,"usage":{"output_tokens_details":{"thinking_tokens":0}},"subagent_stats":{"spawned":0},"result":"Current session: 0% used\\nCurrent week (all models): 98% used · resets Dec 8, 7:59am (UTC)"}'

@@ -181,9 +181,10 @@ export function parseClaudeCliUsageText(
     const line = rawLine.trim()
     if (!line) continue
     // e.g. "Current session: 4% used · resets Dec 5, 8:10pm (UTC)"
-    // e.g. "Current week (all models): 98% used · resets Dec 8, 7:59am (UTC)"
-    // e.g. "Current week (Fable): 0% used · resets Dec 8, 8am (UTC)"
-    const m = /^([^:]+):\s*(\d+(?:\.\d+)?)%\s*used(?:\s*[·•-]\s*resets?\s+(.+))?$/i.exec(line)
+    // e.g. "Current session: 65% used · 4h 50m of 5h · resets Dec 13, 1:40am (UTC)"
+    // e.g. "Current week (all models): 100% used · day 5 of 7 · resets Dec 15, 8am (UTC)"
+    // e.g. "Current week (Fable): 21% used · resets Dec 15, 8am (UTC)"
+    const m = /^([^:]+):\s*(\d+(?:\.\d+)?)%\s*used\b(.*)$/i.exec(line)
     if (!m) {
       if (/extra usage|spend|credit/i.test(line)) {
         extras.push(line)
@@ -192,7 +193,9 @@ export function parseClaudeCliUsageText(
     }
     const rawLabel = m[1].trim()
     const used = Math.max(0, Math.min(100, Math.round(Number(m[2]))))
-    const { resetsAt, resetLabel } = parseResetText(m[3])
+    const tail = m[3] ?? ''
+    const resetMatch = /(?:^|[·•-])\s*resets?\s+([^·•]+)/i.exec(tail)
+    const { resetsAt, resetLabel } = parseResetText(resetMatch?.[1])
 
     if (/current session/i.test(rawLabel)) {
       buckets.push({
