@@ -205,11 +205,14 @@ body {
   inset: 0;
   border-radius: 50%;
   background: conic-gradient(from 225deg, var(--hue) calc(var(--value) * 0.75%), var(--track) 0);
+}
+.dial, .ring {
   mask:
     radial-gradient(closest-side, transparent 80%, #000 81%),
     conic-gradient(from 225deg, #000 75%, transparent 0);
   mask-composite: intersect;
 }
+.skel-block.ring { flex: none; width: 92px; height: 92px; border-radius: 50%; }
 .target {
   position: absolute;
   top: -3px;
