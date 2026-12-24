@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { formatDuration, weeklyPace } from './pace'
+import { formatDuration, formatRough, weeklyPace } from './pace'
 import { statusBar } from './status-bar'
 import type { AccountUsageSnapshot } from './types'
 
@@ -39,6 +39,24 @@ it('writes durations with at most two units', () => {
   assert.deepEqual(
     [0, 5, 60, 126, 1440, 1500, 1445].map((minutes) => formatDuration(minutes * 60_000)),
     ['1m', '5m', '1h', '2h\u00a06m', '1d', '1d\u00a01h', '1d']
+  )
+})
+
+it('rounds time left to one unit', () => {
+  assert.deepEqual(
+    [0, 0.75, 1, 3.25, 17.75, 24, 34, 68, 87, 168].map((hours) => formatRough(hours * HOUR)),
+    [
+      '1 minute',
+      '45 minutes',
+      '1 hour',
+      '3 hours',
+      '18 hours',
+      '1 day',
+      '1½ days',
+      '3 days',
+      '3½ days',
+      '7 days'
+    ]
   )
 })
 

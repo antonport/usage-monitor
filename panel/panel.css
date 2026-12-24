@@ -188,6 +188,7 @@ body {
 }
 .acc-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 10px;
   border: 1px solid color-mix(in srgb, var(--hue, var(--track)) 40%, var(--bg));
@@ -233,7 +234,19 @@ body {
 }
 .five-hours > b { font-variant-numeric: tabular-nums; }
 .advice { display: grid; gap: 8px; min-width: 0; flex: 1; }
+/* Seven blocks, one per day left. */
+.days {
+  display: block;
+  max-width: 138px;
+  height: 8px;
+  margin-top: 6px;
+  background: linear-gradient(to right, var(--fg) var(--left), var(--track) 0);
+  mask: linear-gradient(to right, #000 calc(100% - 2px), transparent 0) 0 0 / calc((100% + 2px) / 7);
+}
 .reset { font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+@media (max-width: 300px) {
+  .reset { font-size: 18px; }
+}
 .pace {
   justify-self: start;
   padding: 1px 8px;

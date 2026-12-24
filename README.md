@@ -11,6 +11,7 @@ An [Orca](https://github.com/orca-so/orca) panel that answers one question for e
   - **Green, On track or Room to spare** — room to spare means at least 10 points less used than the week is over.
   - **Yellow, A little fast** — more than 5 points ahead.
   - **Red, Slow down or Limit reached** — more than 10 points ahead, or nothing left.
+- **Time left at a glance** — One rounded unit in words ("3½ days", "18 hours") and seven blocks, one per day left. Point at it for the exact time.
 - **Other limits stay small** — The 5-hour limit is a slim neutral bar below the gauge. Single-model and monthly limits are one line of text.
 - **Zero-cost Claude OAuth refresh** — Automatically keeps Anthropic's 8-hour OAuth tokens refreshed via `claude -p --output-format json "/usage"` (zero inference turns, `$0` cost), with 5-minute caching, disk-backed fallback, and exponential `429` backoff.
 - **Gemini display toggle** — Shows Gemini usage cleanly by default, with an optional toggle in **⚙ Settings → Display** to include Antigravity's third-party Claude/GPT quota buckets.

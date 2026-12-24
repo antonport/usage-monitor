@@ -1,4 +1,4 @@
-import { formatDuration, mainWeekly, weeklyPace } from '../src/pace.ts'
+import { formatDuration, formatRough, mainWeekly, weeklyPace } from '../src/pace.ts'
 
 const app = document.getElementById('app')
 let state = null
@@ -401,13 +401,22 @@ const timeToReset = (b) =>
   b.resetsAt && b.resetsAt > Date.now() ? formatDuration(b.resetsAt - Date.now()) : ''
 
 function renderWeekly(b, pace) {
-  const reset = timeToReset(b)
+  const left = b.resetsAt ? b.resetsAt - Date.now() : 0
   return `
     <div class="weekly" title="${esc(pace.detail)}">
       ${renderGauge(Math.round(b.usedPercent), pace)}
       <div class="advice">
         <span class="pace">${esc(pace.title)}</span>
-        ${reset ? `<div><span class="quiet">Resets in</span> <b class="reset">${esc(reset)}</b></div>` : ''}
+        ${
+          left > 0
+            ? `
+              <div title="Resets ${esc(fmtResetDateTime(b.resetsAt))}">
+                <span class="quiet">Resets in</span> <b class="reset">${esc(formatRough(left))}</b>
+                <i class="days" style="--left:${((left / 604800000) * 100).toFixed(1)}%" aria-hidden="true"></i>
+              </div>
+            `
+            : ''
+        }
       </div>
     </div>
   `

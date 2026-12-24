@@ -38,6 +38,15 @@ export function formatDuration(ms: number): string {
     .join('\u00a0')
 }
 
+/** One unit, spelled out, so days and hours look different at a glance: "3½ days", "18 hours". */
+export function formatRough(ms: number): string {
+  const count = (value: number, unit: string) =>
+    `${Math.floor(value) || ''}${value % 1 ? '½' : ''} ${unit}${value > 1 ? 's' : ''}`
+  if (ms >= DAY_MS) return count(Math.round((ms / DAY_MS) * 2) / 2, 'day')
+  if (ms >= HOUR_MS) return count(Math.round(ms / HOUR_MS), 'hour')
+  return count(Math.max(1, Math.round(ms / 60_000)), 'minute')
+}
+
 export function formatMoment(at: number, now: number): string {
   const time = new Intl.DateTimeFormat(undefined, {
     hour: '2-digit',
