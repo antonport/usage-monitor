@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "usage-monitor",
   "name": "Usage Monitor",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Independent multi-account AI quota & usage dashboard for Anthropic (Claude), OpenAI Codex, Google Gemini / Antigravity (via agy usage), and GitHub Copilot, with isolated per-account logins and remote Orca server support.",
   "engines": {
     "orca": ">=1.4.248"

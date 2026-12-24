@@ -1025,28 +1025,23 @@ function renderResetHistory() {
 }
 
 function renderLoadingScreen() {
-  const cards = [0, 1, 2, 3]
-    .map(
-      () => `
-        <div class="acc-card">
-          <div class="skel-block" style="width:110px; height:20px;"></div>
-          <div class="weekly">
-            <div class="skel-block" style="width:92px; height:92px; border-radius:50%;"></div>
-            <div class="advice">
-              <div class="skel-block" style="width:80px; height:20px;"></div>
-              <div class="skel-block" style="width:100%; height:34px;"></div>
-            </div>
-          </div>
-        </div>
-      `
-    )
-    .join('')
+  const block = (width, height) => `<div class="skel-block" style="width:${width}; height:${height}px;"></div>`
+  const card = `
+    <div class="acc-card">
+      <div class="row nowrap" style="gap:8px;">${block('26px', 26)}${block('110px', 14)}</div>
+      <div class="weekly">
+        <div class="skel-block ring"></div>
+        <div class="advice">${block('96px', 20)}${block('110px', 12)}${block('124px', 20)}</div>
+      </div>
+      <div class="five-hours">${block('24px', 18)}${block('100%', 8)}</div>
+    </div>
+  `
 
   return `
     <div class="top-loader"><div class="top-loader-bar"></div></div>
     <div class="header">
       <h1 class="title">Usage</h1>
-      <span class="quiet">Connecting…</span>
+      <div class="row" style="min-height:26px;"><span class="quiet">Connecting…</span></div>
     </div>
     ${
       actionError
@@ -1058,7 +1053,7 @@ function renderLoadingScreen() {
         `
         : ''
     }
-    <div class="accounts-grid">${cards}</div>
+    <div class="accounts-grid" aria-label="Loading">${card.repeat(4)}</div>
   `
 }
 
