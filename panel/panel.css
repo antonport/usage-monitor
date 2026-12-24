@@ -152,9 +152,9 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  border: 1px solid;
 }
+.provider-name { font-size: 12px; }
 .provider-logo svg { width: 22px; height: 22px; display: block; }
 .provider-logo.sm { width: 26px; height: 26px; border-radius: 7px; }
 .provider-logo.sm svg { width: 16px; height: 16px; }

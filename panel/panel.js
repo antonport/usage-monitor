@@ -64,7 +64,8 @@ function providerIcon(p) {
 }
 
 function renderProviderLogo(p, small = false) {
-  return `<span class="provider-logo ${esc(p)} ${small ? 'sm' : ''}" title="${esc(providerLabel(p))}" aria-label="${esc(providerLabel(p))}">${providerIcon(p)}</span>`
+  const colors = `color:${providerAccentHex(p)}; background:var(--${esc(p)}-bg); border-color:var(--${esc(p)}-border)`
+  return `<span class="provider-logo ${small ? 'sm' : ''}" style="${colors}" title="${esc(providerLabel(p))}" aria-label="${esc(providerLabel(p))}">${providerIcon(p)}</span>`
 }
 
 function fmtAgo(ms) {
@@ -485,7 +486,7 @@ function renderAccountCard(acc) {
               `
               : `
                 <button class="name-btn grow" data-start-rename="${esc(acc.id)}" data-current-label="${esc(acc.label)}" title="${esc(metaTip)} — click to rename">
-                  ${esc(acc.label)} <span class="quiet">${esc(providerLabel(acc.provider))}</span>
+                  ${esc(acc.label)} <span class="provider-name" style="color:var(--${esc(acc.provider)}-fg)">${esc(providerLabel(acc.provider))}</span>
                 </button>
               `
           }
