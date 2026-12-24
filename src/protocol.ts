@@ -6,7 +6,7 @@ export {}
 declare module 'orca' {
   interface PluginRequests {
     /** Return the current multi-account Usage Monitor snapshot. */
-    'usageMonitor.state': { input?: { refresh?: boolean }; output: UsageMonitorSnapshot }
+    'usageMonitor.state': { input: { refresh?: boolean }; output: UsageMonitorSnapshot }
     /** Refresh a single account slot immediately. */
     'usageMonitor.refreshAccount': {
       input: { accountId: string }
@@ -69,7 +69,7 @@ declare module 'orca' {
     }
     /** Fetch community reset history & prognosis from si-resets.com trackers. */
     'usageMonitor.resetIntel': {
-      input?: { refresh?: boolean }
+      input: { refresh?: boolean }
       output: SiResetsSnapshot
     }
     /** Check GitHub for a newer plugin commit. */

@@ -11,6 +11,9 @@
   },
   "files": [
     "../src/types.ts",
+    "../src/pace.ts",
+    "../src/pace.test.ts",
+    "../src/status-bar.ts",
     "../src/config-store.ts",
     "../src/config-store.test.ts",
     "../src/providers/claude.ts",
