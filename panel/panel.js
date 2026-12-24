@@ -948,8 +948,7 @@ function renderResetHistory() {
   const colsHtml = providers
     .map((provider) => {
       const info = resetIntel.providers[provider]
-      // Neutral, so color stays with the weekly verdict.
-      const color = 'var(--fg)'
+      const color = providerAccentHex(provider)
       const byDay = new Map()
       for (const item of info.history || []) {
         const ms = Date.parse(item.announcedAt)
@@ -1001,7 +1000,7 @@ function renderResetHistory() {
       return `
         <div class="history-provider" data-open-resets="${esc(provider)}" title="Open ${esc(providerLabel(provider))} reset history">
           <div class="row between">
-            <span class="history-name">${providerIcon(provider)}${esc(providerLabel(provider))}</span>
+            <span class="history-name" style="--provider:${color}">${providerIcon(provider)}${esc(providerLabel(provider))}</span>
             <span class="quiet">${esc(lastReset)}</span>
           </div>
           <svg class="history-chart" viewBox="0 0 ${width.toFixed(1)} ${height.toFixed(1)}" aria-label="${esc(providerLabel(provider))} resets in the last 6 months">
