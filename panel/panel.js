@@ -413,12 +413,28 @@ function renderWeekly(b, pace) {
   `
 }
 
-/** Limits for one model, for five hours or for a month: facts only, no color and no advice. */
+/** Neutral, because color and advice are about the week. */
+function renderFiveHours(b) {
+  const used = Math.round(b.usedPercent)
+  const label = b.label.replace(/^(5-Hour Session|Gemini 5h)$/i, '5h')
+  const reset = timeToReset(b)
+  return `
+    <div class="five-hours">
+      <span>${esc(label)}</span>
+      <i style="--value:${used}%" aria-hidden="true"></i>
+      <b>${used}%</b>
+      ${reset ? `<span class="quiet" title="Resets in ${esc(reset)}">↻ ${esc(reset)}</span>` : ''}
+    </div>
+  `
+}
+
+/** Limits for one model or for a month. */
 function renderOtherLimits(buckets) {
   if (buckets.length === 0) return ''
   const items = buckets.map((b) => {
-    const label = b.label.replace(/^(5-Hour Session|Gemini 5h)$/i, '5h').replace(/^Weekly \((.+)\)$/, '$1')
-    return `<span title="${esc(timeToReset(b) && `Resets in ${timeToReset(b)}`)}">${esc(label)} ${Math.round(b.usedPercent)}%</span>`
+    const label = b.label.replace(/^Weekly \((.+)\)$/, '$1')
+    const reset = timeToReset(b)
+    return `<span title="${esc(reset && `Resets in ${reset}`)}">${esc(label)} ${Math.round(b.usedPercent)}%</span>`
   })
   return `<div class="quiet">${items.join(' · ')}</div>`
 }
@@ -482,7 +498,8 @@ function renderAccountCard(acc) {
       ${acc.loginSession ? renderLoginBox(acc) : ''}
 
       ${weekly ? renderWeekly(weekly, pace) : ''}
-      ${renderOtherLimits(buckets.filter((b) => b !== weekly))}
+      ${buckets.filter((b) => b.window === '5h').map(renderFiveHours).join('')}
+      ${renderOtherLimits(buckets.filter((b) => b !== weekly && b.window !== '5h'))}
       ${acc.rateLimitedUntil ? `<div class="quiet">Saved numbers. ${esc(providerLabel(acc.provider))} allows the next check in ${formatDuration(acc.rateLimitedUntil - Date.now())}.</div>` : ''}
       ${acc.error && !acc.loginSession ? `<div class="callout ${acc.status === 'needs_reauth' ? 'warn' : 'danger'}" style="padding:6px 8px;">${esc(acc.error)}</div>` : ''}
 

@@ -224,6 +224,14 @@ body {
 .gauge b { display: block; padding-top: 27px; font-size: 25px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .gauge small { font-size: 13px; }
 .gauge .quiet { display: block; line-height: 1.2; }
+.five-hours { display: flex; align-items: center; gap: 8px; }
+.five-hours > i {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--muted) var(--value), var(--track) 0);
+}
+.five-hours > b { font-variant-numeric: tabular-nums; }
 .advice { display: grid; gap: 8px; min-width: 0; flex: 1; }
 .reset { font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .pace {
