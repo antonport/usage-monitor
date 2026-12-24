@@ -233,7 +233,7 @@ body {
   background: linear-gradient(to right, var(--muted) var(--value), var(--track) 0);
 }
 .five-hours > b { font-variant-numeric: tabular-nums; }
-.advice { display: grid; gap: 8px; min-width: 0; flex: 1; }
+.advice { display: grid; gap: 5px; min-width: 0; flex: 1; }
 /* Seven blocks, one per day left. */
 .days {
   display: block;
@@ -244,9 +244,7 @@ body {
   mask: linear-gradient(to right, #000 calc(100% - 2px), transparent 0) 0 0 / calc((100% + 2px) / 7);
 }
 .reset { font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
-@media (max-width: 300px) {
-  .reset { font-size: 18px; }
-}
+.reset small { font-size: 14px; font-weight: 500; }
 .pace {
   justify-self: start;
   padding: 1px 8px;

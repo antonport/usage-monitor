@@ -1,4 +1,4 @@
-import { formatDuration, formatRough, mainWeekly, weeklyPace } from '../src/pace.ts'
+import { formatDuration, formatMoment, mainWeekly, splitTimeLeft, weeklyPace } from '../src/pace.ts'
 
 const app = document.getElementById('app')
 let state = null
@@ -90,25 +90,6 @@ function fmtCountdownParts(resetsAt, now = Date.now()) {
   else if (hours > 0) value = mins > 0 ? `${hours}h ${mins}m` : `${hours}h`
   else value = `${Math.max(1, mins)}m`
   return { prefix: 'in', value, compact: `in ${value}` }
-}
-
-function fmtResetDateTime(resetsAt, now = Date.now()) {
-  if (!resetsAt || !Number.isFinite(resetsAt)) return ''
-  const d = new Date(resetsAt)
-  const today = new Date(now)
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
-  const startOfTarget = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-  const dayDiff = Math.round((startOfTarget - startOfToday) / 86400000)
-  const timeStr = new Intl.DateTimeFormat(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false
-  }).format(d)
-  if (dayDiff === 0) return `Today · ${timeStr}`
-  if (dayDiff === 1) return `Tomorrow · ${timeStr}`
-  const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(d)
-  const monthDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(d)
-  return `${weekday}, ${monthDay} · ${timeStr}`
 }
 
 function syncLoginPolling() {
@@ -403,6 +384,7 @@ const timeToReset = (b) =>
 
 function renderWeekly(b, pace) {
   const left = b.resetsAt ? b.resetsAt - Date.now() : 0
+  const time = splitTimeLeft(left)
   return `
     <div class="weekly" title="${esc(pace.detail)}">
       ${renderGauge(Math.round(b.usedPercent), pace)}
@@ -411,8 +393,9 @@ function renderWeekly(b, pace) {
         ${
           left > 0
             ? `
-              <div title="Resets ${esc(fmtResetDateTime(b.resetsAt))}">
-                <span class="quiet">Resets in</span> <b class="reset">${esc(formatRough(left))}</b>
+              <div>
+                <div class="quiet">Resets ${esc(formatMoment(b.resetsAt, Date.now()))}</div>
+                <b class="reset">${esc(time.main)} <small>${esc(time.rest)}</small></b>
                 <i class="days" style="--left:${((left / 604800000) * 100).toFixed(1)}%" aria-hidden="true"></i>
               </div>
             `
