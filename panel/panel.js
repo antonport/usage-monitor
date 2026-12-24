@@ -396,7 +396,6 @@ function renderWeekly(b, pace) {
               <div>
                 <div class="quiet">Resets ${esc(formatMoment(b.resetsAt, Date.now()))}</div>
                 <b class="reset">${esc(time.main)} <small>${esc(time.rest)}</small></b>
-                <i class="days" style="--left:${((left / 604800000) * 100).toFixed(1)}%" aria-hidden="true"></i>
               </div>
             `
             : ''

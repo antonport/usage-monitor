@@ -233,16 +233,7 @@ body {
   background: linear-gradient(to right, var(--muted) var(--value), var(--track) 0);
 }
 .five-hours > b { font-variant-numeric: tabular-nums; }
-.advice { display: grid; gap: 5px; min-width: 0; flex: 1; }
-/* Seven blocks, one per day left. */
-.days {
-  display: block;
-  max-width: 138px;
-  height: 8px;
-  margin-top: 6px;
-  background: linear-gradient(to right, var(--fg) var(--left), var(--track) 0);
-  mask: linear-gradient(to right, #000 calc(100% - 2px), transparent 0) 0 0 / calc((100% + 2px) / 7);
-}
+.advice { display: grid; gap: 8px; min-width: 0; flex: 1; }
 .reset { font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .reset small { font-size: 14px; font-weight: 500; }
 .pace {
