@@ -235,6 +235,7 @@ body {
 .advice { display: grid; gap: 8px; min-width: 0; flex: 1; }
 .reset { font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .pace {
+  justify-self: start;
   padding: 1px 8px;
   border-radius: 8px;
   font-weight: 600;

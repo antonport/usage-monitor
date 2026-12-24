@@ -7,7 +7,7 @@ An [Orca](https://github.com/orca-so/orca) panel that answers one question for e
 ## Highlights
 
 - **Independent multi-account logins** — Add, rename, reorder (drag & drop), or remove as many Claude, Codex, and Gemini accounts as you need. Every slot stores credentials in its own isolated `0600` profile directory (`~/.orca/usage-monitor/profiles/<id>/`), without touching your host CLI logins.
-- **Weekly gauge with advice** — The gauge shows how much of the weekly limit is used. The marker on it shows how much of the week is over. Color and advice (for example "Max 10% a day") only follow this weekly comparison; point at it to see when the limit runs out:
+- **Weekly gauge with a verdict** — The gauge shows how much of the weekly limit is used. The marker on it shows how much of the week is over. Color and verdict only follow this weekly comparison; point at it to see when the limit runs out:
   - **Green, On track or Room to spare** — room to spare means at least 10 points less used than the week is over.
   - **Yellow, A little fast** — more than 5 points ahead.
   - **Red, Slow down or Limit reached** — more than 10 points ahead, or nothing left.

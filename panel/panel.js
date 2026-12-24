@@ -406,14 +406,14 @@ function renderWeekly(b, pace) {
     <div class="weekly" title="${esc(pace.detail)}">
       ${renderGauge(Math.round(b.usedPercent), pace)}
       <div class="advice">
-        <div class="row"><span class="pace">${esc(pace.title)}</span> ${esc(pace.advice)}</div>
+        <span class="pace">${esc(pace.title)}</span>
         ${reset ? `<div><span class="quiet">Resets in</span> <b class="reset">${esc(reset)}</b></div>` : ''}
       </div>
     </div>
   `
 }
 
-/** Neutral, because color and advice are about the week. */
+/** Neutral, because color is about the week. */
 function renderFiveHours(b) {
   const used = Math.round(b.usedPercent)
   const label = b.label.replace(/^(5-Hour Session|Gemini 5h)$/i, '5h')

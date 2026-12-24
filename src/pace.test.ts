@@ -17,16 +17,13 @@ it('compares what is used with how much of the week is over', () => {
   )
 })
 
-it('advises in a few words and keeps the rest for hovering', () => {
-  assert.deepEqual(
-    [pace(80, 84), pace(98, 84), pace(50, 84), pace(70, 8), pace(100, 18)].map((p) => p.advice),
-    ['Max 5% a day', 'Under 1% a day', 'Max 14% a day', '30% left', 'Back tomorrow 06:00']
-  )
+it('says on hover when the limit runs out', () => {
   // 80% in 84 hours: the rest is gone in 21 hours.
   assert.equal(
     pace(80, 84).detail,
     '50% of the week is over. At this pace it runs out tomorrow 09:00.'
   )
+  assert.equal(pace(50, 84).detail, '50% of the week is over.')
 })
 
 it('stays calm without a usable reset time and right after a reset', () => {
