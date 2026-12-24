@@ -7,16 +7,15 @@ An [Orca](https://github.com/orca-so/orca) panel that answers one question for e
 ## Highlights
 
 - **Independent multi-account logins** — Add, rename, reorder (drag & drop), or remove as many Claude, Codex, and Gemini accounts as you need. Every slot stores credentials in its own isolated `0600` profile directory (`~/.orca/usage-monitor/profiles/<id>/`), without touching your host CLI logins.
-- **Weekly gauge with advice** — The gauge shows how much of the weekly limit is used. The marker on it shows how much of the week is over. Color and advice only follow this weekly comparison:
-  - **Green, On track** — about as much used as the week is over.
-  - **Blue, Room to spare** — at least 10 points less used. Says how much you can use a day.
-  - **Yellow, A little fast** — more than 5 points ahead. Says when the limit runs out and what still fits.
+- **Weekly gauge with advice** — The gauge shows how much of the weekly limit is used. The marker on it shows how much of the week is over. Color and advice (for example "Max 10% a day") only follow this weekly comparison; point at it to see when the limit runs out:
+  - **Green, On track or Room to spare** — room to spare means at least 10 points less used than the week is over.
+  - **Yellow, A little fast** — more than 5 points ahead.
   - **Red, Slow down or Limit reached** — more than 10 points ahead, or nothing left.
 - **Other limits as plain text** — 5-hour, single-model and monthly limits are listed below the gauge without color.
 - **Zero-cost Claude OAuth refresh** — Automatically keeps Anthropic's 8-hour OAuth tokens refreshed via `claude -p --output-format json "/usage"` (zero inference turns, `$0` cost), with 5-minute caching, disk-backed fallback, and exponential `429` backoff.
 - **Gemini display toggle** — Shows Gemini usage cleanly by default, with an optional toggle in **⚙ Settings → Display** to include Antigravity's third-party Claude/GPT quota buckets.
 - **Local or headless remote server** — Run directly on your desktop, or connect to a remote Orca dev server (`orca://<env-name>`) over Orca's environment bridge.
-- **Bonus reset history** — Read-only community data from [si-resets.com](https://si-resets.com/), loaded only when you open it under **⚙ Settings → Bonus reset history**.
+- **Bonus reset history** — Six months of bonus resets per provider below the accounts, from the read-only community data of [si-resets.com](https://si-resets.com/). Click a chart for details and forecasts.
 - **Status bar** — Weekly use per account, in the color of the account that is furthest off track. Point at it to see whether each account is on track. An **Update** button appears in the panel when there is a new version.
 
 ## Install in Orca
@@ -39,7 +38,7 @@ Install whichever CLIs you want to monitor (you only need the ones for providers
 
 ## Bonus reset history
 
-Open **⚙ Settings → Bonus reset history** for community-tracked bonus resets, forecasts and heatmaps from [si-resets.com](https://si-resets.com/).
+Click a chart below your accounts, or open **⚙ Settings → Bonus reset history**, for community-tracked bonus resets, forecasts and heatmaps from [si-resets.com](https://si-resets.com/).
 
 ![Usage Monitor reset history and prognosis](docs/screenshots/resets.png)
 

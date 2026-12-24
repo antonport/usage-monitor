@@ -16,7 +16,10 @@ export type PaceState = 'limit' | 'fast' | 'ahead' | 'on-track' | 'spare' | 'unk
 export type Pace = {
   state: PaceState
   title: string
+  /** A few words; empty when there is nothing to advise. */
   advice: string
+  /** Shown on hover. */
+  detail: string
   /** How much of the week is over; null when the provider reports no reset time. */
   elapsedPercent: number | null
 }
@@ -60,51 +63,37 @@ export function weeklyPace(
   now = Date.now()
 ): Pace {
   const used = Math.min(100, Math.max(0, usedPercent))
-  if (!resetsAt) {
-    const title = used === 0 ? 'Not used yet' : `${Math.round(used)}% used`
-    return { state: 'unknown', title, advice: 'No reset time reported yet.', elapsedPercent: null }
-  }
-  const timeLeft = resetsAt - now
-  if (timeLeft <= 0) {
-    const advice = 'New numbers come with the next refresh.'
-    return { state: 'unknown', title: 'Just reset', advice, elapsedPercent: null }
+  const timeLeft = resetsAt ? resetsAt - now : 0
+  if (!resetsAt || timeLeft <= 0) {
+    const title = resetsAt ? 'Just reset' : used === 0 ? 'Not used yet' : 'No reset time'
+    return { state: 'unknown', title, advice: '', detail: '', elapsedPercent: null }
   }
   const elapsedPercent = Math.min(100, Math.max(0, (1 - timeLeft / WEEK_MS) * 100))
+  const week = `${Math.round(elapsedPercent)}% of the week is over.`
   if (used >= 100) {
-    const advice = `Works again ${formatMoment(resetsAt, now)}, in ${formatDuration(timeLeft)}.`
-    return { state: 'limit', title: 'Limit reached', advice, elapsedPercent }
+    const advice = `Back ${formatMoment(resetsAt, now)}`
+    return { state: 'limit', title: 'Limit reached', advice, detail: week, elapsedPercent }
   }
 
-  const left = Math.max(1, Math.round(100 - used))
-  const lastDay = timeLeft < DAY_MS
   const perDay = Math.floor((100 - used) / (timeLeft / DAY_MS))
-  const daily = perDay < 1 ? 'less than 1%' : `${perDay}%`
+  const advice =
+    timeLeft < DAY_MS
+      ? `${Math.max(1, Math.round(100 - used))}% left`
+      : perDay < 1
+        ? 'Under 1% a day'
+        : `Max ${perDay}% a day`
   const ahead = used - elapsedPercent
   if (ahead > AHEAD_POINTS) {
     const elapsed = Math.max(HOUR_MS, WEEK_MS - timeLeft)
     const runsOutAt = now + (elapsed / used) * (100 - used)
-    const early = `At this pace it runs out ${formatMoment(runsOutAt, now)}, ${formatDuration(resetsAt - runsOutAt)} too early.`
-    const limit = lastDay
-      ? `The last ${left}% has to last ${formatDuration(timeLeft)}.`
-      : `To last until the reset, use ${perDay < 1 ? daily : `at most ${daily}`} a day.`
-    const fast = ahead > FAST_POINTS
-    return {
-      state: fast ? 'fast' : 'ahead',
-      title: fast ? 'Slow down' : 'A little fast',
-      advice: `${early} ${limit}`,
-      elapsedPercent
-    }
+    const detail = `${week} At this pace it runs out ${formatMoment(runsOutAt, now)}.`
+    return ahead > FAST_POINTS
+      ? { state: 'fast', title: 'Slow down', advice, detail, elapsedPercent }
+      : { state: 'ahead', title: 'A little fast', advice, detail, elapsedPercent }
   }
-  if (-ahead >= SPARE_POINTS) {
-    const advice = lastDay
-      ? `Use it up: the last ${left}% expires in ${formatDuration(timeLeft)}.`
-      : `You can use up to ${daily} a day until the reset.`
-    return { state: 'spare', title: 'Room to spare', advice, elapsedPercent }
-  }
-  const advice = lastDay
-    ? `The last ${left}% has to last ${formatDuration(timeLeft)}.`
-    : `${perDay < 1 ? 'Less than 1%' : `Up to ${daily}`} a day lasts until the reset.`
-  return { state: 'on-track', title: 'On track', advice, elapsedPercent }
+  return -ahead >= SPARE_POINTS
+    ? { state: 'spare', title: 'Room to spare', advice, detail: week, elapsedPercent }
+    : { state: 'on-track', title: 'On track', advice, detail: week, elapsedPercent }
 }
 
 export const TONES: Record<PaceState, StatusTone> = {

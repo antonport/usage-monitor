@@ -397,16 +397,17 @@ function renderGauge(used, pace) {
   `
 }
 
+const timeToReset = (b) =>
+  b.resetsAt && b.resetsAt > Date.now() ? formatDuration(b.resetsAt - Date.now()) : ''
+
 function renderWeekly(b, pace) {
-  const week = pace.elapsedPercent === null ? '' : `Week ${Math.round(pace.elapsedPercent)}% over`
-  const reset = b.resetsAt && b.resetsAt > Date.now() ? `resets in ${formatDuration(b.resetsAt - Date.now())}` : ''
+  const reset = timeToReset(b)
   return `
-    <div class="weekly">
+    <div class="weekly" title="${esc(pace.detail)}">
       ${renderGauge(Math.round(b.usedPercent), pace)}
       <div class="advice">
-        <span class="pace">${esc(pace.title)}</span>
-        <p>${esc(pace.advice)}</p>
-        <span class="quiet" title="${esc(fmtResetDateTime(b.resetsAt))}">${esc([week, reset].filter(Boolean).join(', '))}</span>
+        <div class="row"><span class="pace">${esc(pace.title)}</span> ${esc(pace.advice)}</div>
+        ${reset ? `<div><span class="quiet">Resets in</span> <b class="reset">${esc(reset)}</b></div>` : ''}
       </div>
     </div>
   `
@@ -415,12 +416,11 @@ function renderWeekly(b, pace) {
 /** Limits for one model, for five hours or for a month: facts only, no color and no advice. */
 function renderOtherLimits(buckets) {
   if (buckets.length === 0) return ''
-  const rows = buckets.map((b) => {
-    const label = b.label.replace(/^(5-Hour Session|Gemini 5h)$/i, '5 hours')
-    const reset = b.resetsAt && b.resetsAt > Date.now() ? `, resets in ${formatDuration(b.resetsAt - Date.now())}` : ''
-    return `<li class="line quiet"><span>${esc(label)}</span><span>${Math.round(b.usedPercent)}%${esc(reset)}</span></li>`
+  const items = buckets.map((b) => {
+    const label = b.label.replace(/^(5-Hour Session|Gemini 5h)$/i, '5h').replace(/^Weekly \((.+)\)$/, '$1')
+    return `<span title="${esc(timeToReset(b) && `Resets in ${timeToReset(b)}`)}">${esc(label)} ${Math.round(b.usedPercent)}%</span>`
   })
-  return `<ul class="others">${rows.join('')}</ul>`
+  return `<div class="quiet">${items.join(' · ')}</div>`
 }
 
 function renderAccountCard(acc) {
@@ -922,6 +922,100 @@ function renderResetsView() {
   `
 }
 
+function renderResetHistory() {
+  if (!resetIntel || !resetIntel.providers) return ''
+  const providers = ['claude', 'codex', 'gemini'].filter((p) => resetIntel.providers[p])
+  if (providers.length === 0) return ''
+
+  const weeks = 26
+  const step = 8.6
+  const padX = 3
+  const padY = 3
+  const width = padX * 2 + (weeks - 1) * step + 4
+  const gridH = padY * 2 + 6 * step + 4
+  const height = gridH + 11
+
+  const now = new Date()
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const endSunday = new Date(todayMidnight)
+  endSunday.setDate(endSunday.getDate() - endSunday.getDay())
+  const startDate = new Date(endSunday)
+  startDate.setDate(startDate.getDate() - (weeks - 1) * 7)
+
+  const monthFmt = new Intl.DateTimeFormat(undefined, { month: 'short' })
+  const tipDateFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+
+  const colsHtml = providers
+    .map((provider) => {
+      const info = resetIntel.providers[provider]
+      // Neutral, so color stays with the weekly verdict.
+      const color = 'var(--fg)'
+      const byDay = new Map()
+      for (const item of info.history || []) {
+        const ms = Date.parse(item.announcedAt)
+        if (!Number.isFinite(ms)) continue
+        const key = localDateKey(new Date(ms))
+        const prev = byDay.get(key)
+        if (!prev || (prev.resetType !== 'full' && item.resetType === 'full')) {
+          byDay.set(key, item)
+        }
+      }
+
+      let dotsSvg = ''
+      let monthsSvg = ''
+      let lastMonth = -1
+      let lastLabelCol = -4
+
+      for (let col = 0; col < weeks; col++) {
+        const colDate = new Date(startDate)
+        colDate.setDate(startDate.getDate() + col * 7)
+        const m = colDate.getMonth()
+        const cx = padX + 2 + col * step
+        if (m !== lastMonth && col - lastLabelCol >= 3) {
+          monthsSvg += `<text x="${cx.toFixed(1)}" y="${(gridH + 8).toFixed(1)}" fill="var(--muted)" opacity="0.72" font-size="6.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(monthFmt.format(colDate))}</text>`
+          lastLabelCol = col
+        }
+        lastMonth = m
+
+        for (let row = 0; row < 7; row++) {
+          const d = new Date(startDate)
+          d.setDate(startDate.getDate() + col * 7 + row)
+          if (d > todayMidnight) continue
+          const cy = padY + 2 + row * step
+          const entry = byDay.get(localDateKey(d))
+          if (!entry) {
+            dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="1.15" fill="var(--dot-empty)" />`
+          } else if (entry.resetType === 'banked') {
+            dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.1" fill="none" stroke="${color}" stroke-width="1.25"><title>${esc(tipDateFmt.format(d))} · banked reset</title></circle>`
+          } else if (entry.resetType === 'partial') {
+            dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="1.8" fill="${color}" fill-opacity="0.7"><title>${esc(tipDateFmt.format(d))} · partial reset</title></circle>`
+          } else {
+            dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.25" fill="${color}"><title>${esc(tipDateFmt.format(d))} · full reset</title></circle>`
+          }
+        }
+      }
+
+      const last = info.daysSinceLast
+      const lastReset = last === null ? '' : last === 0 ? 'today' : `${last}d ago`
+
+      return `
+        <div class="history-provider" data-open-resets="${esc(provider)}" title="Open ${esc(providerLabel(provider))} reset history">
+          <div class="row between">
+            <span class="history-name">${providerIcon(provider)}${esc(providerLabel(provider))}</span>
+            <span class="quiet">${esc(lastReset)}</span>
+          </div>
+          <svg class="history-chart" viewBox="0 0 ${width.toFixed(1)} ${height.toFixed(1)}" aria-label="${esc(providerLabel(provider))} resets in the last 6 months">
+            ${dotsSvg}
+            ${monthsSvg}
+          </svg>
+        </div>
+      `
+    })
+    .join('')
+
+  return `<div class="history">${colsHtml}</div>`
+}
+
 function renderLoadingScreen() {
   const cards = [0, 1, 2, 3]
     .map(
@@ -1023,7 +1117,7 @@ function render() {
           ${addOpen ? renderAddAccountCard() : ''}
           ${
             state.accounts.length > 0
-              ? `<div class="accounts-grid" id="accounts-list">${state.accounts.map(renderAccountCard).join('')}</div>`
+              ? `<div class="accounts-grid" id="accounts-list">${state.accounts.map(renderAccountCard).join('')}</div>${renderResetHistory()}`
               : `
                 <div class="empty">
                   <div style="font-weight:650;">No accounts configured</div>
@@ -1157,6 +1251,14 @@ function bindEvents() {
       render()
     })
   })
+  app.querySelectorAll('[data-open-resets]').forEach((chart) => {
+    chart.addEventListener('click', () => {
+      resetsFilter = chart.dataset.openResets
+      resetsOpen = true
+      render()
+    })
+  })
+
   const btnEmptyAdd = document.getElementById('btn-empty-add')
   if (btnEmptyAdd) {
     btnEmptyAdd.addEventListener('click', () => {
@@ -1475,7 +1577,9 @@ if (window.matchMedia) {
 
 render()
 void req('usageMonitor.state', { refresh: false }, 60000)
+void loadResetIntel(false)
 void checkUpdate()
+setInterval(() => void loadResetIntel(false), 15 * 60 * 1000)
 setInterval(() => void checkUpdate(), 6 * 60 * 60 * 1000)
 setInterval(() => {
   if (

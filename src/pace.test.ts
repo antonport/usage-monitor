@@ -17,18 +17,16 @@ it('compares what is used with how much of the week is over', () => {
   )
 })
 
-it('says when it runs out and what still fits', () => {
-  // 80% in 84 hours: the rest is gone in 21 hours, 63 before the reset.
-  assert.match(
-    pace(80, 84).advice,
-    /^At this pace it runs out tomorrow 09:00, 2d\u00a015h too early\. To last until the reset, use at most 5% a day\.$/
+it('advises in a few words and keeps the rest for hovering', () => {
+  assert.deepEqual(
+    [pace(80, 84), pace(98, 84), pace(50, 84), pace(70, 8), pace(100, 18)].map((p) => p.advice),
+    ['Max 5% a day', 'Under 1% a day', 'Max 14% a day', '30% left', 'Back tomorrow 06:00']
   )
-  assert.equal(pace(98, 84).advice.endsWith('use less than 1% a day.'), true)
-  assert.equal(pace(50, 84).advice, 'Up to 14% a day lasts until the reset.')
-  assert.equal(pace(30, 84).advice, 'You can use up to 20% a day until the reset.')
-  assert.equal(pace(70, 8).advice, 'Use it up: the last 30% expires in 8h.')
-  assert.equal(pace(94, 8).advice, 'The last 6% has to last 8h.')
-  assert.match(pace(100, 18).advice, /^Works again tomorrow 06:00, in 18h\.$/)
+  // 80% in 84 hours: the rest is gone in 21 hours.
+  assert.equal(
+    pace(80, 84).detail,
+    '50% of the week is over. At this pace it runs out tomorrow 09:00.'
+  )
 })
 
 it('stays calm without a usable reset time and right after a reset', () => {
