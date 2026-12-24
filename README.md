@@ -1,21 +1,23 @@
 # Usage Monitor — Orca Plugin
 
-A clean, multi-account AI quota & burn-rate dashboard for [Orca](https://github.com/orca-so/orca) tracking **Anthropic (Claude)**, **OpenAI Codex**, and **Google Gemini / Antigravity (`agy`)** side by side.
+An [Orca](https://github.com/orca-so/orca) panel that answers one question for each of your AI accounts: **am I on track for the weekly limit?** It covers Anthropic (Claude), OpenAI Codex and Google Gemini / Antigravity (`agy`), and also lists GitHub Copilot's monthly limits.
 
 ![Usage Monitor dashboard](docs/screenshots/dashboard.png)
 
 ## Highlights
 
 - **Independent multi-account logins** — Add, rename, reorder (drag & drop), or remove as many Claude, Codex, and Gemini accounts as you need. Every slot stores credentials in its own isolated `0600` profile directory (`~/.orca/usage-monitor/profiles/<id>/`), without touching your host CLI logins.
-- **Pacing-aware radial gauges** — 270° `gauge-ui`-style SVG instruments with live reset countdowns, local reset timestamps, and a dynamic inner critical zone starting at your current weekly target pace:
-  - **Green (`Burn · +X% spare`)** — you're under-burning the 7-day window and have paid tokens to spare before reset.
-  - **White** — tracking on pace with the week.
-  - **Red overshoot arc** — shows the exact slice you're burning ahead of target pace (and **`Limit hit`** when near exhaustion with hours still left).
+- **Weekly gauge with advice** — The gauge shows how much of the weekly limit is used. The marker on it shows how much of the week is over. Color and advice only follow this weekly comparison:
+  - **Green, On track** — about as much used as the week is over.
+  - **Blue, Room to spare** — at least 10 points less used. Says how much you can use a day.
+  - **Yellow, A little fast** — more than 5 points ahead. Says when the limit runs out and what still fits.
+  - **Red, Slow down or Limit reached** — more than 10 points ahead, or nothing left.
+- **Other limits as plain text** — 5-hour, single-model and monthly limits are listed below the gauge without color.
 - **Zero-cost Claude OAuth refresh** — Automatically keeps Anthropic's 8-hour OAuth tokens refreshed via `claude -p --output-format json "/usage"` (zero inference turns, `$0` cost), with 5-minute caching, disk-backed fallback, and exponential `429` backoff.
 - **Gemini display toggle** — Shows Gemini usage cleanly by default, with an optional toggle in **⚙ Settings → Display** to include Antigravity's third-party Claude/GPT quota buckets.
 - **Local or headless remote server** — Run directly on your desktop, or connect to a remote Orca dev server (`orca://<env-name>`) over Orca's environment bridge.
-- **Global reset history & prognosis** — Integrates read-only community trackers from [si-resets.com](https://si-resets.com/) (`claude-reset.com`, `codex.si-resets.com`, `gemini-resets.com`) to surface live bonus-reset alerts, banked free resets, statistical forecasts, and past reset announcements with source links under **⚡ Resets**.
-- **Status bar & 1-click updates** — Compact live summary in Orca's status bar with local reset times on hover, plus built-in update checks (`⬆`).
+- **Bonus reset history** — Read-only community data from [si-resets.com](https://si-resets.com/), loaded only when you open it under **⚙ Settings → Bonus reset history**.
+- **Status bar** — Weekly use per account, in the color of the account that is furthest off track. Point at it to see whether each account is on track. An **Update** button appears in the panel when there is a new version.
 
 ## Install in Orca
 
@@ -35,9 +37,9 @@ Install whichever CLIs you want to monitor (you only need the ones for providers
 | **OpenAI Codex** | `codex` | Isolated `CODEX_HOME` · `codex app-server` `account/rateLimits/read` |
 | **Google Gemini / Antigravity** | `agy` | Isolated `HOME` · `agy usage --json` |
 
-## Global Reset History & Prognosis (`⚡ Resets`)
+## Bonus reset history
 
-Click **⚡ Resets** (or any live alert pill on an account card) to inspect community-tracked bonus resets, banked free resets, statistical forecasts, and compact provider heatmaps powered by [si-resets.com](https://si-resets.com/).
+Open **⚙ Settings → Bonus reset history** for community-tracked bonus resets, forecasts and heatmaps from [si-resets.com](https://si-resets.com/).
 
 ![Usage Monitor reset history and prognosis](docs/screenshots/resets.png)
 
@@ -72,7 +74,7 @@ Then in Orca desktop, open **⚙ Settings → Server Connection** and enter `orc
 ## Privacy & Security
 
 - All credentials, config, and cached snapshots stay strictly on your local machine (or your own remote host) under `~/.orca/usage-monitor/` with `0700`/`0600` permissions. The plugin author never receives, transmits, or has access to your tokens or usage data.
-- The panel makes zero external network requests (all CSS, SVG icons, and gauges are inline) and collects no telemetry or analytics. The background worker makes optional, anonymous read-only `GET` requests to `si-resets.com` trackers (cached 15 minutes) for public reset history and forecasts; no account info or credentials are ever sent.
+- The panel makes zero external network requests (all CSS, SVG icons, and gauges are inline) and collects no telemetry or analytics. The background worker makes anonymous read-only `GET` requests to `si-resets.com` trackers (cached 15 minutes) for public reset history and forecasts; no account info or credentials are ever sent.
 - When running the optional headless server (`usage-monitor-api.service`), keep it bound strictly to loopback (`127.0.0.1:17701`) and connect via Orca's authenticated `orca://` bridge or a private SSH/VPN tunnel — **never expose the API port directly to the public internet**.
 
 ## Disclaimer, Acceptable Use & Trademarks

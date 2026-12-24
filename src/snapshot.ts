@@ -11,11 +11,11 @@ import { fetchClaudeAccountUsage, formatResetCountdown } from './providers/claud
 import { fetchCodexAccountUsage } from './providers/codex'
 import { fetchCopilotAccountUsage } from './providers/copilot'
 import { fetchGeminiAccountUsage } from './providers/gemini'
+import { statusBar } from './status-bar'
 import type {
   AccountSlotConfig,
   AccountUsageSnapshot,
   ProviderKind,
-  StatusTone,
   UsageMonitorSnapshot
 } from './types'
 
@@ -189,66 +189,6 @@ async function fetchSingleAccount(
   }
 }
 
-function shortLabelForStatus(acc: AccountUsageSnapshot): string {
-  const cleaned = acc.label.trim()
-  if (cleaned) {
-    const first = cleaned.split(/\s+/)[0]
-    if (first && first.length <= 7) return first
-    return cleaned.slice(0, 6)
-  }
-  return acc.provider === 'claude'
-    ? 'C'
-    : acc.provider === 'codex'
-      ? 'X'
-      : acc.provider === 'copilot'
-        ? 'GH'
-        : 'G'
-}
-
-export function computeStatusBar(accounts: readonly AccountUsageSnapshot[]): {
-  text: string
-  tone: StatusTone
-} {
-  const signedIn = accounts.filter((a) => a.status === 'ok' && a.buckets.length > 0)
-  if (signedIn.length === 0) {
-    const needsReauth = accounts.some((a) => a.status === 'needs_reauth')
-    return needsReauth
-      ? { text: 'Usage: Re-auth needed', tone: 'warning' }
-      : { text: accounts.length === 0 ? 'Usage: Add account' : 'Usage: Sign in', tone: 'neutral' }
-  }
-
-  let maxUsed = 0
-  const parts: string[] = []
-
-  for (const acc of signedIn) {
-    const prefix = shortLabelForStatus(acc)
-    const b5h = acc.buckets.find((b) => b.window === '5h')
-    const bWk = acc.buckets.find((b) => b.window === 'weekly')
-    const bMo = acc.buckets.find((b) => b.window === 'monthly')
-    for (const b of acc.buckets) {
-      if (b.usedPercent > maxUsed) maxUsed = b.usedPercent
-    }
-
-    if (b5h && bWk) {
-      parts.push(`${prefix} ${b5h.usedPercent}/${bWk.usedPercent}%`)
-    } else if (bWk) {
-      parts.push(`${prefix} ${bWk.usedPercent}%`)
-    } else if (bMo) {
-      parts.push(`${prefix} ${bMo.usedPercent}%`)
-    } else if (b5h) {
-      parts.push(`${prefix} ${b5h.usedPercent}%`)
-    }
-  }
-
-  const tone: StatusTone =
-    maxUsed >= 90 ? 'danger' : maxUsed >= 75 ? 'warning' : 'success'
-
-  return {
-    text: parts.length > 0 ? `Usage: ${parts.join(' · ')}` : 'Usage: Ready',
-    tone
-  }
-}
-
 export async function buildUsageSnapshot(
   paths: UsagePaths,
   options?: { forceRefresh?: boolean; refreshAccountId?: string }
@@ -264,7 +204,7 @@ export async function buildUsageSnapshot(
     )
   )
 
-  const status = computeStatusBar(accounts)
+  const status = statusBar(accounts)
   return {
     collectedAt: Date.now(),
     statusText: status.text,
