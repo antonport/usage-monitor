@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "usage-monitor",
   "name": "Usage Monitor",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Independent multi-account AI quota & usage dashboard for Anthropic (Claude), OpenAI Codex, Google Gemini / Antigravity (via agy usage), and GitHub Copilot, with isolated per-account logins and remote Orca server support.",
   "engines": {
     "orca": ">=1.4.248"
@@ -55,8 +55,8 @@
       },
       {
         "key": "showGeminiThirdParty",
-        "title": "Show Claude & GPT buckets on Gemini",
-        "description": "When enabled, Gemini / Antigravity cards also display third-party Claude/GPT weekly and 5h quota gauges.",
+        "title": "Show Claude & GPT limits on Gemini by default",
+        "description": "Used for Gemini / Antigravity accounts that have no choice of their own in the Usage panel settings.",
         "type": "boolean",
         "default": false
       }

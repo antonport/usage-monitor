@@ -62,9 +62,9 @@ declare module 'orca' {
       input: { url: string; token?: string }
       output: UsageMonitorSnapshot
     }
-    /** Persist panel display preferences (e.g. showing third-party Claude/GPT buckets on Gemini cards). */
+    /** Show or hide one account's Fable (Claude) or Claude & GPT (Gemini) limits. */
     'usageMonitor.setDisplayPrefs': {
-      input: { showGeminiThirdParty: boolean }
+      input: { accountId: string; showModelLimits: boolean }
       output: UsageMonitorSnapshot
     }
     /** Fetch community reset history & prognosis from si-resets.com trackers. */
