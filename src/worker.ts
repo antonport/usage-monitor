@@ -23,9 +23,10 @@ import { callOrcaEnvApi, closeAllBridgeTerminals } from './remote-bridge'
 import { applyPluginUpdate, checkForPluginUpdate } from './self-update'
 import { buildUsageSnapshot, invalidateAccountCache } from './snapshot'
 import { statusBar, type StatusBar } from './status-bar'
-import type { SiResetsSnapshot, UsageMonitorSnapshot } from './types'
+import type { DisplayPrefs, SiResetsSnapshot, UsageMonitorSnapshot } from './types'
 
 const SECRET_REMOTE_TOKEN_KEY = 'usageMonitor.remoteToken'
+const MODEL_LIMITS_KEY = 'modelLimits'
 const STATUS_BAR_ID = 'usage-monitor-status'
 
 let activeTimer: ReturnType<typeof setInterval> | null = null
@@ -77,14 +78,21 @@ async function callRemoteApi<T>(
   return JSON.parse(text) as T
 }
 
-async function getShowGeminiThirdParty(orca: OrcaWorkerApi): Promise<boolean> {
-  return Boolean(await orca.settings.get('showGeminiThirdParty'))
+async function getDisplayPrefs(orca: OrcaWorkerApi): Promise<DisplayPrefs> {
+  const [showGeminiThirdParty, modelLimits] = await Promise.all([
+    orca.settings.get('showGeminiThirdParty'),
+    orca.storage.get(MODEL_LIMITS_KEY)
+  ])
+  return {
+    showGeminiThirdParty: Boolean(showGeminiThirdParty),
+    modelLimits: (modelLimits ?? {}) as Record<string, boolean>
+  }
 }
 
 function attachRemoteMeta(
   snap: UsageMonitorSnapshot,
   remoteUrl: string,
-  showGeminiThirdParty: boolean
+  prefs: DisplayPrefs
 ): UsageMonitorSnapshot {
   return {
     ...snap,
@@ -92,7 +100,7 @@ function attachRemoteMeta(
     remoteUrl,
     remoteConnected: true,
     remoteError: null,
-    showGeminiThirdParty
+    ...prefs
   }
 }
 
@@ -100,9 +108,9 @@ async function fetchSnapshot(
   orca: OrcaWorkerApi,
   options?: { forceRefresh?: boolean; refreshAccountId?: string }
 ): Promise<UsageMonitorSnapshot> {
-  const [remote, showGeminiThirdParty] = await Promise.all([
+  const [remote, prefs] = await Promise.all([
     getRemoteConfig(orca),
-    getShowGeminiThirdParty(orca)
+    getDisplayPrefs(orca)
   ])
   if (remote) {
     try {
@@ -115,7 +123,7 @@ async function fetchSnapshot(
             'GET',
             options?.forceRefresh ? '/state?refresh=1' : '/state'
           )
-      return attachRemoteMeta(snap, remote.url, showGeminiThirdParty)
+      return attachRemoteMeta(snap, remote.url, prefs)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       return {
@@ -128,7 +136,7 @@ async function fetchSnapshot(
         remoteUrl: remote.url,
         remoteConnected: false,
         remoteError: message,
-        showGeminiThirdParty
+        ...prefs
       }
     }
   }
@@ -141,7 +149,7 @@ async function fetchSnapshot(
     remoteUrl: '',
     remoteConnected: true,
     remoteError: null,
-    showGeminiThirdParty
+    ...prefs
   }
 }
 
@@ -192,15 +200,15 @@ export default function activate(orca: OrcaWorkerApi): void {
     remoteBody: Record<string, unknown>,
     localFn: () => Promise<UsageMonitorSnapshot>
   ): Promise<UsageMonitorSnapshot> => {
-    const [remote, showGeminiThirdParty] = await Promise.all([
+    const [remote, prefs] = await Promise.all([
       getRemoteConfig(orca),
-      getShowGeminiThirdParty(orca)
+      getDisplayPrefs(orca)
     ])
     if (remote) {
       const snap = attachRemoteMeta(
         await callRemoteApi<UsageMonitorSnapshot>(remote, 'POST', remotePath, remoteBody),
         remote.url,
-        showGeminiThirdParty
+        prefs
       )
       await syncStatusBar(orca, snap)
       orca.panels.post('usageMonitor.updated', snap)
@@ -317,8 +325,9 @@ export default function activate(orca: OrcaWorkerApi): void {
     return publish({ forceRefresh: true })
   })
 
-  orca.panels.handle('usageMonitor.setDisplayPrefs', async ({ showGeminiThirdParty }) => {
-    await orca.settings.set('showGeminiThirdParty', Boolean(showGeminiThirdParty))
+  orca.panels.handle('usageMonitor.setDisplayPrefs', async ({ accountId, showModelLimits }) => {
+    const { modelLimits } = await getDisplayPrefs(orca)
+    await orca.storage.set(MODEL_LIMITS_KEY, { ...modelLimits, [accountId]: showModelLimits })
     return publish({ forceRefresh: false })
   })
 

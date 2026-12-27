@@ -66,8 +66,13 @@ export type UsageMonitorSnapshot = {
   remoteUrl?: string
   remoteConnected?: boolean
   remoteError?: string | null
+  /** The default for Gemini accounts without their own choice in `modelLimits`. */
   showGeminiThirdParty?: boolean
+  /** Per account id: show Fable (Claude) or Claude & GPT (Gemini) limits. */
+  modelLimits?: Record<string, boolean>
 }
+
+export type DisplayPrefs = Required<Pick<UsageMonitorSnapshot, 'showGeminiThirdParty' | 'modelLimits'>>
 
 export type SiResetEntry = {
   id: string

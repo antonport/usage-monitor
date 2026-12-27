@@ -352,16 +352,19 @@ function renderLoginBox(acc) {
   `
 }
 
+/** The extra limits an account can show or hide. */
+const MODEL_LIMITS = {
+  claude: { label: 'Fable limit', matches: (b) => /fable/i.test(b.label) },
+  gemini: { label: 'Claude & GPT limits', matches: (b) => b.id.startsWith('3p-') || /claude|gpt/i.test(b.label) }
+}
+
+function showsModelLimits(acc) {
+  return state.modelLimits?.[acc.id] ?? (acc.provider !== 'gemini' || Boolean(state.showGeminiThirdParty))
+}
+
 function visibleBucketsFor(acc) {
-  if (!acc || !Array.isArray(acc.buckets)) return []
-  let list = acc.buckets
-  const showThirdParty = Boolean(state && state.showGeminiThirdParty)
-  if (acc.provider === 'gemini' && !showThirdParty) {
-    const geminiOnly = list.filter(
-      (b) => !String(b.id || '').startsWith('3p-') && !/claude|gpt/i.test(`${b.label || ''} ${b.group || ''}`)
-    )
-    if (geminiOnly.length > 0) list = geminiOnly
-  }
+  const extra = MODEL_LIMITS[acc.provider]
+  const list = extra && !showsModelLimits(acc) ? acc.buckets.filter((b) => !extra.matches(b)) : acc.buckets
   const rank = (w) => (w === 'weekly' ? 0 : w === 'monthly' ? 1 : 2)
   return [...list].sort((a, b) => rank(a.window) - rank(b.window))
 }
@@ -509,6 +512,20 @@ function renderAccountCard(acc) {
   `
 }
 
+function renderModelLimitsSwitch(acc) {
+  const extra = MODEL_LIMITS[acc.provider]
+  if (!extra) return ''
+  const on = showsModelLimits(acc)
+  return `
+    <div class="row between nowrap">
+      <span class="muted">Show ${esc(extra.label)}</span>
+      <button class="switch-wrap" data-model-limits="${esc(acc.id)}" role="switch" aria-checked="${on}" aria-label="Show ${esc(extra.label)} for ${esc(acc.label)}">
+        <span class="switch ${on ? 'on' : ''}"></span>
+      </button>
+    </div>
+  `
+}
+
 function renderSettingsView() {
   const isRemote = state.mode === 'remote'
   const cli = state.cliStatus || { claude: false, codex: false, agy: false, gh: false }
@@ -582,6 +599,7 @@ function renderSettingsView() {
                             `
                         }
                       </div>
+                      ${renderModelLimitsSwitch(acc)}
                       ${acc.loginSession ? renderLoginBox(acc) : ''}
                     </div>
                   `
@@ -591,19 +609,6 @@ function renderSettingsView() {
       </div>
 
       ${renderAddAccountCard()}
-
-      <div class="card stack" style="gap:8px;">
-        <div class="section-title">Display</div>
-        <div class="row between nowrap" style="gap:10px;">
-          <div>
-            <div style="font-weight:600; font-size:12px;">Show Claude &amp; GPT buckets on Gemini</div>
-            <div class="muted">Show their limits on Gemini / Antigravity cards</div>
-          </div>
-          <div class="switch-wrap" id="sw-gemini-3p" role="switch" aria-checked="${state.showGeminiThirdParty ? 'true' : 'false'}" title="Toggle third-party Claude & GPT buckets on Gemini">
-            <span class="switch ${state.showGeminiThirdParty ? 'on' : ''}"></span>
-          </div>
-        </div>
-      </div>
 
       <div class="card stack" style="gap:8px;">
         <div class="section-title">Server Connection</div>
@@ -1498,15 +1503,15 @@ function bindEvents() {
     })
   }
 
-  const swGemini3p = document.getElementById('sw-gemini-3p')
-  if (swGemini3p) {
-    swGemini3p.addEventListener('click', async () => {
-      const nextVal = !Boolean(state && state.showGeminiThirdParty)
-      if (state) state.showGeminiThirdParty = nextVal
+  app.querySelectorAll('[data-model-limits]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const accountId = btn.dataset.modelLimits
+      const showModelLimits = btn.getAttribute('aria-checked') !== 'true'
+      state.modelLimits = { ...state.modelLimits, [accountId]: showModelLimits }
       render()
-      await req('usageMonitor.setDisplayPrefs', { showGeminiThirdParty: nextVal }, 25000)
+      await req('usageMonitor.setDisplayPrefs', { accountId, showModelLimits }, 25000)
     })
-  }
+  })
 
   // Server connection bindings
   const inpUrl = document.getElementById('inp-remote-url')

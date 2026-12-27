@@ -15,7 +15,7 @@ An [Orca](https://github.com/orca-so/orca) panel that answers one question for e
 - **Account type in its own color** — The logo and the type next to the account name use the same colors as the reset history.
 - **Other limits stay small** — The 5-hour limit is a slim neutral bar below the gauge. Single-model and monthly limits are one line of text.
 - **Zero-cost Claude OAuth refresh** — Automatically keeps Anthropic's 8-hour OAuth tokens refreshed via `claude -p --output-format json "/usage"` (zero inference turns, `$0` cost), with 5-minute caching, disk-backed fallback, and exponential `429` backoff.
-- **Gemini display toggle** — Shows Gemini usage cleanly by default, with an optional toggle in **⚙ Settings → Display** to include Antigravity's third-party Claude/GPT quota buckets.
+- **Choose the extra limits per account** — In **⚙ Settings**, each Claude account can show or hide its Fable limit, and each Gemini account its Claude & GPT limits.
 - **Local or headless remote server** — Run directly on your desktop, or connect to a remote Orca dev server (`orca://<env-name>`) over Orca's environment bridge.
 - **Bonus reset history** — Six months of bonus resets per provider below the accounts, from the read-only community data of [si-resets.com](https://si-resets.com/). Click a chart for details and forecasts.
 - **Status bar** — Weekly use per account, in the color of the account that is furthest off track. Point at it to see whether each account is on track. An **Update** button appears in the panel when there is a new version.
@@ -46,7 +46,7 @@ Click a chart below your accounts, or open **⚙ Settings → Bonus reset histor
 
 ## Settings & Account Management
 
-Open **⚙ Settings** to manage accounts, rename/re-login/sign-out/remove slots, add new accounts, toggle Gemini third-party buckets, or connect to a remote server.
+Open **⚙ Settings** to manage accounts, rename/re-login/sign-out/remove slots, add new accounts, choose which extra limits each account shows, or connect to a remote server.
 
 <p align="center">
   <img src="docs/screenshots/settings.png" alt="Usage Monitor settings" width="520" />
