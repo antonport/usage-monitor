@@ -87,6 +87,32 @@ describe('usage providers parsers', () => {
     assert.equal(parsed.buckets[2]!.usedPercent, 25)
   })
 
+  it('reads every way claude -p /usage prints the reset time', () => {
+    const cases: Array<[now: string, text: string, expected: string | null]> = [
+      // The year is only printed when the reset is not in the current one.
+      ['2026-12-31T02:15:00Z', 'Jan 5, 2027, 8am (UTC)', '2027-01-05T08:00:00Z'],
+      ['2026-12-31T02:15:00Z', 'Jan 5, 2027 at 9am (Europe/Berlin)', '2027-01-05T08:00:00Z'],
+      ['2026-12-31T02:15:00Z', 'Dec 31 at 5:30am (Europe/Berlin)', '2026-12-31T04:30:00Z'],
+      ['2026-12-31T02:15:00Z', 'Jan 5, 8am (UTC)', '2027-01-05T08:00:00Z'],
+      ['2027-01-01T00:05:00Z', 'Dec 31, 11:59pm (UTC)', '2026-12-31T23:59:00Z'],
+      ['2026-07-01T00:00:00Z', 'Jul 3 at 12am (America/New_York)', '2026-07-03T04:00:00Z'],
+      // Clocks go forward in Berlin on Mar 29, 2026 at 1:00 UTC.
+      ['2026-03-27T00:00:00Z', 'Mar 29 at 1:30am (Europe/Berlin)', '2026-03-29T00:30:00Z'],
+      ['2026-03-27T00:00:00Z', 'Mar 29 at 3:30am (Europe/Berlin)', '2026-03-29T01:30:00Z'],
+      ['2026-12-31T02:15:00Z', 'Jan 5, 2027, 8am (Nowhere/City)', null],
+      ['2026-12-31T02:15:00Z', 'Foo 5, 8am (UTC)', null]
+    ]
+    for (const [now, text, expected] of cases) {
+      const { buckets } = parseClaudeCliUsageText(
+        `Current week (all models): 10% used · day 2 of 7 · resets ${text}`,
+        Date.parse(now)
+      )
+      assert.equal(buckets[0]!.usedPercent, 10, text)
+      assert.equal(buckets[0]!.resetsAt, expected && Date.parse(expected), text)
+      if (!expected) assert.equal(buckets[0]!.resetLabel, text)
+    }
+  })
+
   it('extracts nested JSON envelope from claude -p --output-format json /usage', () => {
     const stdout =
       '{"is_error":false,"usage":{"output_tokens_details":{"thinking_tokens":0}},"subagent_stats":{"spawned":0},"result":"Current session: 0% used\\nCurrent week (all models): 98% used · resets Dec 8, 7:59am (UTC)"}'
