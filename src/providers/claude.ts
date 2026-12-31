@@ -141,39 +141,62 @@ async function readClaudeAuthStatus(claudeBin: string, profileDir: string): Prom
   return null
 }
 
+/** How far the time zone's clock is ahead of UTC at that moment. */
+function zoneOffsetMs(timeZone: string, at: number): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric'
+  }).formatToParts(at)
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value)
+  const wall = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'))
+  return wall - Math.floor(at / 60_000) * 60_000
+}
+
+/**
+ * Reads "Dec 5, 8:10pm (UTC)", "Dec 31 at 5:30am (Europe/Berlin)" and "Jan 5, 2027, 8am (UTC)".
+ * Claude only prints the year when the reset is not in the current one.
+ */
+function parseResetMoment(text: string, now: number): number | null {
+  const m =
+    /^([a-z]{3,9})\s+(\d{1,2})(?:,?\s+(\d{4}))?(?:,|\s+at)?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*(?:\(([^)]+)\))?$/i.exec(text)
+  if (!m) return null
+  const [, month, day, year, hour12, minute = '00', half, zone = 'UTC'] = m
+  const hour = (Number(hour12) % 12) + (half!.toLowerCase() === 'pm' ? 12 : 0)
+  const inYear = (y: number): number => {
+    const wall = Date.parse(`${month} ${day}, ${y} ${String(hour).padStart(2, '0')}:${minute}:00 UTC`)
+    // The second pass corrects the offset when a clock change lies in between.
+    const guess = wall - zoneOffsetMs(zone.trim(), wall)
+    return wall - zoneOffsetMs(zone.trim(), guess)
+  }
+  try {
+    if (year) return inYear(Number(year))
+    // Without a year, the closest one is meant.
+    const thisYear = new Date(now).getUTCFullYear()
+    return [thisYear - 1, thisYear, thisYear + 1]
+      .map(inYear)
+      .reduce((best, at) => (Math.abs(at - now) < Math.abs(best - now) ? at : best))
+  } catch {
+    return null // unknown month or time zone
+  }
+}
+
 export function parseClaudeCliUsageText(
   text: string,
   now = Date.now()
 ): { buckets: UsageBucket[]; extraInfo: string | null } {
   const buckets: UsageBucket[] = []
   const extras: string[] = []
-  const currentYear = new Date(now).getUTCFullYear()
 
   const parseResetText = (raw: string | undefined): { resetsAt: number | null; resetLabel: string | null } => {
     if (!raw) return { resetsAt: null, resetLabel: null }
     const cleaned = raw.trim()
-    // Match "Dec 5, 8:10pm (UTC)" or "Dec 10, 10pm (UTC)"
-    const m = /^([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*(?:\(([^)]+)\))?$/i.exec(cleaned)
-    if (m) {
-      const monthStr = m[1]
-      const day = Number(m[2])
-      let hour = Number(m[3]) % 12
-      const minute = m[4] ? Number(m[4]) : 0
-      if (m[5].toLowerCase() === 'pm') hour += 12
-      const tz = (m[6] || 'UTC').trim().toUpperCase()
-      if (tz === 'UTC' || tz === 'GMT') {
-        let candidate = Date.parse(`${monthStr} ${day}, ${currentYear} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00 UTC`)
-        if (Number.isFinite(candidate)) {
-          // Handle year rollover (e.g. Dec -> Jan)
-          if (candidate < now - 7 * 86_400_000) {
-            candidate = Date.parse(`${monthStr} ${day}, ${currentYear + 1} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00 UTC`)
-          }
-          if (Number.isFinite(candidate)) {
-            return { resetsAt: candidate, resetLabel: formatResetCountdown(candidate, now) }
-          }
-        }
-      }
-    }
+    const resetsAt = parseResetMoment(cleaned, now)
+    if (resetsAt !== null) return { resetsAt, resetLabel: formatResetCountdown(resetsAt, now) }
     return { resetsAt: null, resetLabel: cleaned }
   }
 
